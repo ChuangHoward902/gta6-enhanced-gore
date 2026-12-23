@@ -1,3 +1,3 @@
-d10b70c419e060d70dfcb4d4114011373c6dac7f7dc679a503b7fa7e779ec37f  EnhancedGore-1.0-mods.zip
-2ff131cbf252af1b309af14faefc8db698e478fc13bd20553a7748a35d2b9dd3  vodka-1.4.2-enhanced-gore.zip
+281a80e2a06e05af71be3f4b1da6d35ca2e0e35b3c9ef3000c091c182616e203  EnhancedGore-1.0-mods.zip
+3dbfddb92bb43857325ebce26cf25712cd4275893b5232cb40bac8c33fae796d  vodka-1.4.2-enhanced-gore.zip
 0c369539f5247b6ce572d00b579dd42d4327b2f58779a57c39a6066a0e371fa7  vodka.exe (inside vodka-1.4.2-enhanced-gore.zip)

@@ -13,28 +13,28 @@ index fc74e06..ccdf257 100644
  
  The release build of 1.4.2-pre.4 with everything merged into main after it. It brings together 1.4.2-pre.1 to 1.4.2-pre.4 below and the changes here.
 diff --git a/README.md b/README.md
-index 6af9ba3..1b99849 100644
+index 6af9ba3..18f6b86 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,5 +1,9 @@
  # vodka-rdna
  
 +> **This is a modified copy, not the official vodka-rdna.** On 2026-12-24 people's wounds were added to vodka-rdna 1.4.2
-+> for the mod [Enhanced Gore](https://github.com/ChuangHoward902/gta6-enhanced-gore); nothing else was changed. What was added
++> for the mod [Enhanced Gore](https://github.com/ChuangHoward902/gta6-deep-wounds); nothing else was changed. What was added
 +> is at the top of [CHANGELOG.md](CHANGELOG.md). Report problems with it there, not to vodka-rdna.
 +
  [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/UbvZsSkxz)
  [![QQ group](https://img.shields.io/badge/QQ%20group-1137057759-12B7F5?logo=tencentqq&logoColor=white)](#community)
  
 diff --git a/README.zh-CN.md b/README.zh-CN.md
-index f18a031..9335def 100644
+index f18a031..0af3981 100644
 --- a/README.zh-CN.md
 +++ b/README.zh-CN.md
 @@ -1,5 +1,9 @@
  # vodka-rdna
  
 +> **这是修改版，不是官方的 vodka-rdna。** 2026-12-24 在 vodka-rdna 1.4.2 上为模组
-+> [Enhanced Gore](https://github.com/ChuangHoward902/gta6-enhanced-gore) 加入了人物伤口，其他都没有改动。
++> [Enhanced Gore](https://github.com/ChuangHoward902/gta6-deep-wounds) 加入了人物伤口，其他都没有改动。
 +> 新增内容写在 [CHANGELOG.md](CHANGELOG.md) 最上面。遇到问题请到那里反馈，不要找 vodka-rdna。
 +
  [![Discord](https://img.shields.io/badge/Discord-加入-5865F2?logo=discord&logoColor=white)](https://discord.gg/UbvZsSkxz)

@@ -1,6 +1,6 @@
 This archive is Enhanced Gore: a modified build of Kerosene 0.14.1-alpha (MIT, see Kerosene-LICENSE.txt), not an official
 release of Kerosene or of ViceHook. Please don't report problems with it to their authors. What follows is Kerosene's own
-list; its changes for Enhanced Gore are at https://github.com/ChuangHoward902/gta6-enhanced-gore
+list; its changes for Enhanced Gore are at https://github.com/ChuangHoward902/gta6-deep-wounds
 
 Third-party material in Kerosene
 ================================

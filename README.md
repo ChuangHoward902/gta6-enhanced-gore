@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.1.zip](download/EnhancedGore-1.1.zip)** (8.8 MB): the `mods` folder with a modified Kerosene menu, which has Enhanced Gore in it, and ViceHook. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.1/EnhancedGore-1.1.zip)** (8.8 MB): the `mods` folder with a modified Kerosene menu, which has Enhanced Gore in it, and ViceHook. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/).
 
@@ -115,7 +115,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.1.zip](download/EnhancedGore-1.1.zip)**（8.8 MB）：`mods` 資料夾，裡面是改過的 Kerosene 菜單（血腥增強就在菜單裡）和 ViceHook。
+**[EnhancedGore-1.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.1/EnhancedGore-1.1.zip)**（8.8 MB）：`mods` 資料夾，裡面是改過的 Kerosene 菜單（血腥增強就在菜單裡）和 ViceHook。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。
 

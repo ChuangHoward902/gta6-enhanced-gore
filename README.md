@@ -122,3 +122,8 @@ ViceHook 和 Kerosene 已經包在下載檔裡，不用另外裝。
 - 同時最多 40 個人有傷口。
 - 傷口打開的人被電擊槍電到時，內臟會變得很大。
 - 很多人同時被打開時，地上的肉塊會變少，因為物件太多遊戲會自己關掉。
+
+## Support / 贊助
+
+If you enjoy this mod, you can support me here / 喜歡這個模組的話，可以請我喝杯咖啡：  
+[☕ Ko-fi](https://ko-fi.com/howardtw)

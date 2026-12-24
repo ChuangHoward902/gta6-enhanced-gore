@@ -16,7 +16,7 @@ The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bod
 
 1. Your own copy of the game, Xbox build 1.0.2.1. It is not here, and neither is any file from it.
 2. An AMD Radeon card with hardware ray tracing (RX 6000 series or newer). Only tested on an RX 9070 XT.
-3. [vodka-rdna 1.4.2](https://github.com/VGLALALA/vodka-rdna/releases), installed and already running the game.
+3. vodka-rdna 1.4.2, installed and already running the game.
 
 ViceHook and Kerosene are in the download.
 
@@ -93,15 +93,15 @@ This build of Kerosene also has **NPC Health** (2 to 20 times), bodyguards that 
 
 **1.0**
 
-- First release. It needed a modified `vodka.exe`, which is not offered any more. That version and its complete source are still in [this repository's history](https://github.com/ChuangHoward902/gta6-enhanced-gore/tree/4a30d0ea44a5a4c3d6a07fe4455b051b24b5ea00).
+- First release. It needed a modified `vodka.exe`, which is not offered any more.
 
 ## Credits and licences
 
 - [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and the Kerosene contributors, MIT
 - [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich, MIT
 - [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) by outcome, MIT, whose method of reaching the game's shader programs this mod follows
-- [Leonida Continued](https://github.com/ProjectLeonida/mandy) by Project Leonida, for its notes on how the game's character models are built
-- [vodka-rdna](https://github.com/VGLALALA/vodka-rdna) by VGLALALA, based on [VODKA](https://github.com/skuza-oss/vodka) by skuza, runs the game. It is needed, but not included.
+- Leonida Continued by Project Leonida, for its notes on how the game's character models are built
+- vodka-rdna by VGLALALA, based on VODKA by skuza, runs the game. It is needed, but not included.
 
 The changes to each project are under that project's licence. The full texts are in [licences](licences). This is an unofficial modification: please report problems here, not to those projects. Not affiliated with Rockstar Games or Take-Two.
 
@@ -123,7 +123,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 1. 自己的遊戲，Xbox 版 1.0.2.1。這裡不提供任何遊戲檔案。
 2. 有硬體光追的 AMD 顯示卡，RX 6000 系列以上。只在 RX 9070 XT 上測試過。
-3. [vodka-rdna 1.4.2](https://github.com/VGLALALA/vodka-rdna/releases)，而且已經能正常玩。
+3. vodka-rdna 1.4.2，而且已經能正常玩。
 
 ViceHook 和 Kerosene 已經包在下載檔裡，不用另外裝。
 

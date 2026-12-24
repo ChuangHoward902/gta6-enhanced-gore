@@ -198,10 +198,13 @@ const uint8_t* swapped(const void* c, uint64_t size, uint64_t* newSize) {
     if (!keep) return util::log("goreskin: %s isn't what was expected: left alone", p->name), nullptr;
     memcpy(keep, v.data(), v.size());
     *newSize = v.size();
-    const uint32_t bit = 1u << uint32_t(p - gore::kPrograms), now = g_done.fetch_or(bit) | bit;
-    char s[16];
-    snprintf(s, sizeof s, "%x", now);
-    SetEnvironmentVariableA(kEnv, s);
+    g_done.fetch_or(1u << uint32_t(p - gore::kPrograms));
+    for (uint32_t now = ~0u; now != g_done.load();) {  // they come by on several threads at once: the last one written has to be all of them
+        now = g_done.load();
+        char s[16];
+        snprintf(s, sizeof s, "%x", now);
+        SetEnvironmentVariableA(kEnv, s);
+    }
     return keep;
 }
 struct Inside {
@@ -325,12 +328,13 @@ struct Skin {
     std::atomic<uint64_t> ped{0};
     std::atomic<uint32_t> w[wound::kPacked] = {}, head{0};
 };
-Skin g_skins[64];
+Skin g_skins[96];
 std::atomic<int> g_top{0};
 std::atomic<int> g_fault{0};
 void (*g_upload)(uintptr_t) = nullptr;
 
 void onRecord(uintptr_t record, uintptr_t ped) {
+    bodyshape::limbPose(ped);
     __try {
         auto* head = reinterpret_cast<uint32_t*>(record + kFields + kHeader);
         for (int i = 0, top = g_top.load(std::memory_order_acquire); i < top; ++i) {

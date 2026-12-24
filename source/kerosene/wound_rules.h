@@ -49,6 +49,15 @@ constexpr int kWounds = 8;          // on one side of a body, from hits: one pas
 constexpr int kMostDents = 24;      // of one body in the renderer's table, which has room for 40 like that
 
 struct Dent { Vec at, in; float r = 0, d = 0, flat = 0; };
+
+// Whether a part (counted as BodyPlace does: 0 the head, 1 the neck, 3 to 14 the arms and legs, a hand or a foot first of three) comes off by what has hit
+// it, in pistol hits. any: that very part; strong: what strong guns did to the whole arm or leg it belongs to. after: how many of a strong gun's an arm or a
+// leg takes. A hand, a foot or a neck comes off by any gun's, and by less than half as many: with 1 and 2 by one bullet. A head that is shot itself bursts by two of a strong gun's or four of any,
+// whatever was chosen: that is about what flies off.
+inline bool comesOff(int part, float strong, float any, int after) {
+    if (part <= 0) return strong >= 2.f || any >= 4.f;
+    return strong >= float(after) || ((part == 1 || part % 3 == 0) && any >= float(after) * 0.44f);
+}
 struct Wound {
     Vec at, in;       // on the skin, and straight into the body from there
     float weight = 0; // what hit it, in pistol hits
@@ -394,6 +403,100 @@ inline void lie(const Flight& f, Vec up, float left, Vec (&axes)[3]) {
     axes[0] = cross(y, up);
     axes[1] = y * c + up * s;
     axes[2] = up * c - y * s;
+}
+
+// A limb that lies about, and somebody's body, as lines of some thickness (a's and b's end may differ).
+struct Rod { Vec a, b; float ra = 0, rb = 0; };
+// Where two lines are nearest to each other: how much of the way along each, 0 to 1.
+inline void nearest(const Rod& x, const Rod& y, float* s, float* t) {
+    const auto part = [](float v) { return std::min(1.f, std::max(0.f, v)); };
+    const Vec u = x.b - x.a, v = y.b - y.a, w = x.a - y.a;
+    const float a = dot(u, u), e = dot(v, v), f = dot(v, w), c = dot(u, w), b = dot(u, v), d = a * e - b * b;
+    if (a < 1e-8f && e < 1e-8f) return *s = *t = 0, void();
+    if (a < 1e-8f) return *s = 0, *t = part(f / e), void();
+    if (e < 1e-8f) return *t = 0, *s = part(-c / a), void();
+    *s = d > 1e-9f ? part((b * f - c * e) / d) : 0.5f;
+    *t = (b * *s + f) / e;
+    if (*t < 0) *t = 0, *s = part(-c / a);
+    else if (*t > 1) *t = 1, *s = part((b - c) / a);
+}
+// Whether a limb that has moved by `by` is in any of the other lines, by more than 4 mm.
+inline bool touches(const Rod* limb, int n, const Rod* body, int m, Vec by) {
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < m; ++j) {
+            const Rod x{limb[i].a + by, limb[i].b + by, limb[i].ra, limb[i].rb};
+            float s = 0, t = 0;
+            nearest(x, body[j], &s, &t);
+            const Vec d = (x.a + (x.b - x.a) * s) - (body[j].a + (body[j].b - body[j].a) * t);
+            const float r = x.ra + (x.rb - x.ra) * s + body[j].ra + (body[j].rb - body[j].ra) * t - 0.004f;
+            if (r > 0 && dot(d, d) < r * r) return true;
+        }
+    return false;
+}
+// How deep it is in the one of them it's deepest in (metres; below 0: how far from the nearest), and which way out of that one is (length 1).
+inline float deepest(const Rod* limb, int n, const Rod* body, int m, Vec* out) {
+    float most = -9;
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < m; ++j) {
+            float s = 0, t = 0;
+            nearest(limb[i], body[j], &s, &t);
+            const Vec d = (limb[i].a + (limb[i].b - limb[i].a) * s) - (body[j].a + (body[j].b - body[j].a) * t);
+            const float in = limb[i].ra + (limb[i].rb - limb[i].ra) * s + body[j].ra + (body[j].rb - body[j].ra) * t - length(d);
+            if (in > most) most = in, *out = unit(d, {0, 0, 1});
+        }
+    return most;
+}
+// Whether what flies that way (length 1) runs into one of them: it's in it, on the side it comes from. What only brushes past one, or leaves it, flies on.
+inline bool strikes(const Rod* limb, int n, const Rod* body, int m, Vec way) {
+    Vec out;
+    return m > 0 && deepest(limb, n, body, m, &out) > 0.015f && dot(out, way) < -0.6f;
+}
+// How far it has to go that way (level, length 1) till it's in none of them; `most` when that isn't enough.
+inline float along(const Rod* limb, int n, const Rod* body, int m, Vec way, float most) {
+    float d = 0.06f;
+    while (d < most && touches(limb, n, body, m, way * d)) d += 0.06f;
+    return std::min(d, most);
+}
+// How a limb has to move along the ground so that nothing of it is in the other lines any more: the least way out each time, over and over. Where it lies across
+// one of them, to the side its middle is on; right on it, `aside`. Caught between two of them (an arm and a leg): the shortest straight way out.
+inline Vec clear(const Rod* limb, int n, const Rod* body, int m, Vec aside) {
+    Vec moved, middle;
+    for (int i = 0; i < n; ++i) middle = middle + (limb[i].a + limb[i].b) * (0.5f / float(n));
+    for (int round = 0; round < 24 && length(moved) < 2.f; ++round) {
+        float most = 0.002f;
+        Vec push;
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < m; ++j) {
+                Rod x = limb[i];
+                x.a = x.a + moved, x.b = x.b + moved;
+                const Rod& y = body[j];
+                float s = 0, t = 0;
+                nearest(x, y, &s, &t);
+                const Vec on = y.a + (y.b - y.a) * t, d = x.a + (x.b - x.a) * s - on;
+                const float r = x.ra + (x.rb - x.ra) * s + y.ra + (y.rb - y.ra) * t, apart = std::hypot(d.x, d.y);
+                if (r <= 0 || dot(d, d) >= r * r) continue;
+                const float need = std::sqrt(std::max(0.f, r * r - d.z * d.z)) - apart;
+                if (need <= most) continue;
+                Vec way{d.x, d.y, 0};
+                if (apart < 0.02f) {  // across it
+                    const Vec along = y.b - y.a, off = middle + moved - on;
+                    way = {-along.y, along.x, 0};
+                    if (std::hypot(way.x, way.y) < 0.02f) way = {off.x, off.y, 0};
+                    if (dot(way, off) < 0) way = way * -1.f;
+                }
+                if (std::hypot(way.x, way.y) < 1e-4f) way = {aside.x, aside.y, 0};
+                most = need, push = unit(way, {1, 0, 0}) * (need + 0.002f);
+            }
+        if (dot(push, push) <= 0) break;
+        moved = moved + push;
+    }
+    if (!touches(limb, n, body, m, moved)) return moved;
+    float least = 2.5f;
+    for (int k = 0; k < 12; ++k) {
+        const Vec way{std::cos(float(k) * 0.5236f), std::sin(float(k) * 0.5236f), 0};
+        if (const float d = along(limb, n, body, m, way, least); d < least) moved = way * d, least = d;
+    }
+    return moved;
 }
 
 // The renderer's table: 65 heads of 16 bytes (where a person's dents begin, from the table's start, and how many), then

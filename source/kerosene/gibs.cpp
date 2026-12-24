@@ -136,9 +136,13 @@ bool wear(const Object& o, Piece p) {
     if (!game::exists(o) || !vmods::inspect(o, &i) || !i.entity) return false;
     const uintptr_t handler = ptr(uintptr_t(i.entity) + 0x28);
     if (!is(handler, kHandler)) return false;
-    const uint64_t now = ptr(handler + 8);
-    for (const Made& m : g_made)
-        if (m.model && now == reinterpret_cast<uint64_t>(m.model)) return &m == &g_made[p];  // it has one already
+    uint64_t now = ptr(handler + 8);
+    for (const Made& m : g_made) {
+        if (!m.model || now != reinterpret_cast<uint64_t>(m.model)) continue;
+        if (&m == &g_made[p]) return true;
+        now = m.from[1];  // it's another piece now: from the model it had by itself
+        break;
+    }
     if (!is(now, kModel)) return false;
     const uint64_t to = ours(p, now);
     return to && put(handler + 8, to);

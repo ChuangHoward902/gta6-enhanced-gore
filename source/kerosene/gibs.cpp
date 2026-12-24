@@ -51,28 +51,31 @@ template <class T> T at(uintptr_t a) {
 uint64_t ptr(uintptr_t a) { return at<uint64_t>(a); }
 bool is(uintptr_t a, uint32_t table) { return ptr(a) == reinterpret_cast<uintptr_t>(getGameBase()) + table; }
 
-// The piece's model in the game, 0 while its file isn't loaded.
-uintptr_t modelOf(Piece p) {
+// One of the game's files of models, by its key; 0 while it isn't loaded.
+uintptr_t fileOf(uint64_t key) {
     const uintptr_t store = reinterpret_cast<uintptr_t>(getGameBase()) + kStore;
     char name[8] = {};
     const uint32_t buckets = at<uint32_t>(store + 0x98);
     if (!bodyshape::supported() || !peek(store + 0x18, name, 8) || memcmp(name, "DwdStore", 8) || !buckets || at<uint32_t>(store + 0x40) != 8) return 0;
-    const uint64_t key = util::modelKey("core_blood");
     uint32_t i = at<uint32_t>(ptr(store + 0x90) + 4 * (key % buckets));
     struct Node { uint64_t key; uint32_t slot, next; } node{};
     for (int steps = 0; i != ~0u && steps < 64; ++steps, i = node.next) {
         if (!peek(ptr(store + 0x80) + 16ull * i, &node, sizeof node)) return 0;
         if (node.key != key) continue;
         const uintptr_t list = ptr(ptr(store + 0x38) + 8ull * node.slot);
-        if (!is(list, kList)) return 0;
-        const uint32_t want = util::joaat(kNames[p]);
-        for (uint32_t k = 0, n = at<uint16_t>(list + 0x28); k < n && k < 64; ++k)
-            if (at<uint32_t>(ptr(list + 0x20) + 4 * k) == want) {
-                const uintptr_t m = ptr(ptr(list + 0x30) + 8 * k);
-                return is(m, kModel) ? m : 0;
-            }
-        return 0;
+        return is(list, kList) ? list : 0;
     }
+    return 0;
+}
+// The piece's model in the game, 0 while its file isn't loaded.
+uintptr_t modelOf(Piece p) {
+    const uintptr_t list = fileOf(util::modelKey("core_blood"));
+    const uint32_t want = util::joaat(kNames[p]);
+    for (uint32_t k = 0, n = list ? at<uint16_t>(list + 0x28) : 0; k < n && k < 64; ++k)
+        if (at<uint32_t>(ptr(list + 0x20) + 4 * k) == want) {
+            const uintptr_t m = ptr(ptr(list + 0x30) + 8 * k);
+            return is(m, kModel) ? m : 0;
+        }
     return 0;
 }
 // A model's one material, 0 when it has more or less than one.
@@ -119,6 +122,15 @@ bool put(uintptr_t a, uint64_t v) {
 }
 }  // namespace
 
+int models(uint64_t file, uint64_t* out, int most) {
+    const uintptr_t list = file ? fileOf(file) : 0;
+    int n = 0;
+    for (uint32_t k = 0, all = list ? at<uint16_t>(list + 0x28) : 0; k < all && n < most; ++k) {
+        const uintptr_t m = ptr(ptr(list + 0x30) + 8 * k);
+        if (is(m, kModel)) out[n++] = m;
+    }
+    return n;
+}
 bool wear(const Object& o, Piece p) {
     vmods::Info i;
     if (!game::exists(o) || !vmods::inspect(o, &i) || !i.entity) return false;
@@ -133,5 +145,6 @@ bool wear(const Object& o, Piece p) {
 }
 #else
 bool wear(const Object&, Piece) { return false; }
+int models(uint64_t, uint64_t*, int) { return 0; }
 #endif
 }  // namespace gibs

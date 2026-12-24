@@ -1,11 +1,14 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 3f2bde7..6177b9f 100644
+index 3f2bde7..43e6e87 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,15 @@
+@@ -7,6 +7,18 @@
    mapped the game. ViceHook kept that exe's file and then read the game's offsets in it. It now maps the game's own
    file for the game, and uses it only when its time stamp and size match the game in memory. `[natives]
    file_bytes=0` in ViceHook.ini turns that step off, if a setup still crashes there.
++- **Plugins are loaded 0.7 seconds sooner.** ViceHook looks for 50 places in the game's code before it loads them, and
++  read all of the code for each, one after the other: 0.8 seconds on a fast processor. It looks for eight at a time
++  now, 0.12 seconds. A plugin that has to be there before the game makes its graphics device or its shaders now is.
 +- **Listing every ped, vehicle or object takes far less time.** `worldGetAll` copied a pool's whole storage first,
 +  megabytes of it, and asked Windows about its pages: 8 to 15 ms a call in a crowded street. It now reads one byte of
 +  each used slot where it is, under a guard, so mods can ask several times a second.
@@ -18,6 +21,66 @@ index 3f2bde7..6177b9f 100644
  
  ## 0.27.0 (2026-12-20)
  
+diff --git a/src/patterns.cpp b/src/patterns.cpp
+index 94c0779..572742e 100644
+--- a/src/patterns.cpp
++++ b/src/patterns.cpp
+@@ -8,10 +8,13 @@
+ #include <windows.h>
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <cstdio>
+ #include <cstring>
+ #include <functional>
+ #include <string>
++#include <system_error>
++#include <thread>
+ #include <vector>
+ 
+ #include "core.h"
+@@ -310,19 +313,32 @@ std::vector<uint8_t*> matches(uint8_t* base, const char* bytes) {
+ void patternsResolve(uint8_t* base) {
+     auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+     uint8_t* end = base + nt->OptionalHeader.SizeOfImage;
+-    std::vector<uint8_t*> gc;  // kGcCheck's matches, searched once for both globals
+-    bool gcDone = false;
++    // Each search reads all of the game's code, about 90 MB. One after the other the 50 took a second, on a fast processor
++    // too, and the plugins came after the game had made its graphics device. Side by side they take a tenth of that.
++    std::vector<std::vector<uint8_t*>> found(P_COUNT);
++    int gc = -1;  // kGcCheck is searched once for both globals
++    for (int i = 0; i < P_COUNT && gc < 0; i++)
++        if (kPatterns[i].bytes == kGcCheck) gc = i;
++    std::atomic<int> next{0};
++    auto search = [&] {
++        for (int i; (i = next++) < P_COUNT;)
++            if (kPatterns[i].bytes != kGcCheck || i == gc) found[i] = matches(base, kPatterns[i].bytes);
++    };
++    std::vector<std::thread> helpers;
++    for (unsigned k = 1, n = std::min(8u, std::thread::hardware_concurrency()); k < n; k++) {
++        try {
++            helpers.emplace_back(search);
++        } catch (const std::system_error&) {
++            break;  // no more threads: the ones there are do it
++        }
++    }
++    search();
++    for (auto& h : helpers) h.join();
+     for (int i = 0; i < P_COUNT; i++) {
+         const Pattern& p = kPatterns[i];
+         PatternResult& r = g_found[i];
+         r = PatternResult{p.name, nullptr, 0};
+-        std::vector<uint8_t*> m;
+-        if (p.bytes == kGcCheck) {
+-            if (!gcDone) gc = matches(base, kGcCheck), gcDone = true;
+-            m = gc;
+-        } else {
+-            m = matches(base, p.bytes);
+-        }
++        const std::vector<uint8_t*>& m = found[p.bytes == kGcCheck ? gc : i];
+         r.matches = static_cast<int>(m.size());
+         if (m.size() == 1) {
+             uint8_t* at = m[0];
 diff --git a/src/present.cpp b/src/present.cpp
 index 97d9d3c..d893798 100644
 --- a/src/present.cpp

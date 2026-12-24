@@ -1,3 +1,4 @@
-281a80e2a06e05af71be3f4b1da6d35ca2e0e35b3c9ef3000c091c182616e203  EnhancedGore-1.0-mods.zip
-3dbfddb92bb43857325ebce26cf25712cd4275893b5232cb40bac8c33fae796d  vodka-1.4.2-enhanced-gore.zip
-0c369539f5247b6ce572d00b579dd42d4327b2f58779a57c39a6066a0e371fa7  vodka.exe (inside vodka-1.4.2-enhanced-gore.zip)
+771fd17eff3d1c5d37ecd8e6f588b730888c8507d78c8a5d430a23bad23cd6ac  EnhancedGore-1.1.zip
+41ba3910bd5015913f165411302e9ea57bd06c8fb6e3fac97ebbbc7b978df437  mods/Kerosene.asi (inside EnhancedGore-1.1.zip)
+7e0e5137ba8c55a69c8c3a095f3170ae5ea119cffb293fb7609f1e87a7fdc221  mods/ViceHook.dll (inside EnhancedGore-1.1.zip)
+aefff03a386640a6c30b6cde5cdd0788d4361d2f8269119f4cda472b6e29376c  EnhancedGore-1.1.zip as uploaded to gta6-mods.fr on 2026-12-24 (one licence text is different, the mod is the same)

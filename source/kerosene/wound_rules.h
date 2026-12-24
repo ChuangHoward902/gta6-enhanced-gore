@@ -43,8 +43,9 @@ constexpr float kBelow = 0.008f;    // how much lower than the clothes' its floo
 // one in the middle is a cone in a loose shirt, which hangs up to 10 cm off the skin, and what's inside stays under the cloth.
 // They take no place deeper than its floor.
 constexpr float kAside = 0.036f, kAsideReach = 0.085f;
-constexpr int kOpens = 2;           // how many times somebody opens: each time where a bullet goes in and where it comes out
-constexpr int kWounds = 8;          // on one body, from hits: one past these goes to the nearest
+constexpr int kOpens = 2;           // how many places of somebody open: one, on the side that was hit; on who is down the other side as well, if it's hit
+constexpr float kSecond = 0.7f;     // the size of that second one, of the first's: two alike look odd
+constexpr int kWounds = 8;          // on one side of a body, from hits: one past these goes to the nearest there
 constexpr int kMostDents = 24;      // of one body in the renderer's table, which has room for 40 like that
 
 struct Dent { Vec at, in; float r = 0, d = 0, flat = 0; };
@@ -53,10 +54,11 @@ struct Wound {
     float weight = 0; // what hit it, in pistol hits
     float strong = 0; // of that, what can open a wound
     bool open = false;
-    bool out = false; // nobody was hit there: a bullet came out
+    bool second = false;  // the one that opened later, on the other side: smaller
 };
 
 inline Dent dentOf(const Wound& w, int after) {
+    if (w.second) return {w.at, w.in, kMost.r, kMost.d};
     if (w.open) return {w.at, w.in, kOpen.r, kOpen.d, kFlat};
     const float t = std::min(1.f, std::max(0.f, (w.weight - 1.f) / std::max(1.f, float(after) - 1.f)));
     const float k = std::sqrt(t), small = std::min(1.f, 0.6f + 0.4f * w.weight);  // a pellet's is smaller than a pistol's
@@ -77,26 +79,28 @@ inline float depthAt(const std::vector<Dent>& all, Vec at) {
 struct Body {
     std::vector<Wound> wounds;
     float total = 0;
-    int opened = 0, outs = 0;
+    int opened = 0;
 
-    int nearest(Vec at, float* away) const {
+    int nearest(Vec at, Vec in, float* away, int* there) const {  // of those on the side that `in` leads into; how many there are
         int best = -1;
-        *away = 1e9f;
+        *away = 1e9f, *there = 0;
         for (int i = 0; i < int(wounds.size()); ++i) {
+            if (dot(wounds[size_t(i)].in, in) < 0) continue;
             const float d = length(wounds[size_t(i)].at - at);
+            ++*there;
             if (d < *away) *away = d, best = i;
         }
         return best;
     }
     // One hit; `after`: the pistol hits before a wound opens; `strong`: this one counts towards that (others only make it
-    // deeper); `opens`: nothing opens with this one, however many there were. Returns the wound it went into; *openedNow: the
-    // one that opened with this hit, or -1. That's the one with the most hits: somebody who is shot sinks down, and the last
-    // hits land higher than the rest.
-    int hit(Vec at, Vec in, float weight, int after, int* openedNow = nullptr, bool strong = true, bool opens = true) {
+    // deeper); `opens`: nothing opens with this one, however many there were; `down`: they lie there, dead or not. Returns the
+    // wound it went into; *openedNow: the one that opened with this hit, or -1. That's the one with the most hits: somebody who is
+    // shot sinks down, and the last hits land higher than the rest. With one open, only hits on the other side of who is down open another.
+    int hit(Vec at, Vec in, float weight, int after, int* openedNow = nullptr, bool strong = true, bool opens = true, bool down = false) {
         float bestD = 0;
-        int best = nearest(at, &bestD);
+        int there = 0, best = nearest(at, in, &bestD, &there);
         const float reach = best >= 0 && wounds[best].open ? std::max(kMerge, 0.7f * kOpen.r) : kMerge;
-        if (best < 0 || (bestD > reach && int(wounds.size()) - outs < kWounds)) {
+        if (best < 0 || (bestD > reach && there < kWounds)) {
             wounds.push_back({at, in});
             best = int(wounds.size()) - 1;
         } else if (!wounds[best].open && bestD <= reach) {  // it grows towards the new hit; an open one stays where it is
@@ -107,12 +111,23 @@ struct Body {
         Wound& w = wounds[size_t(best)];
         w.weight += weight;
         if (strong) w.strong += weight, total += weight;
-        Wound* most = w.open ? nullptr : &w;
-        for (Wound& o : wounds)
-            if (!w.open && !o.open && o.strong > most->strong + 0.01f) most = &o;
-        const bool now = opens && most && most->strong > 0 && opened < kOpens && total >= float(after) * float(opened + 1);
-        if (now) most->open = true, ++opened;
-        if (openedNow) *openedNow = now ? int(most - wounds.data()) : -1;
+        if (openedNow) *openedNow = -1;
+        if (!opens || !strong || w.open || opened >= kOpens || (opened && !down)) return best;
+        const Wound* first = nullptr;
+        for (const Wound& o : wounds)
+            if (o.open) first = &o;
+        const auto counts = [first](const Wound& o) { return !o.open && (!first || dot(o.in, first->in) < 0); };
+        if (!counts(w)) return best;
+        float sum = first ? 0 : total;
+        Wound* most = &w;
+        for (Wound& o : wounds) {
+            if (!counts(o)) continue;
+            if (first) sum += o.strong;
+            if (o.strong > most->strong + 0.01f) most = &o;
+        }
+        if (sum < float(after)) return best;
+        most->second = first != nullptr, most->open = true, ++opened;
+        if (openedNow) *openedNow = int(most - wounds.data());
         return best;
     }
     // A strong gun's hit that kills opens the wound with the most hits, however few those are. Returns it; -1: strong guns
@@ -125,20 +140,6 @@ struct Body {
         }
         if (most >= 0) wounds[size_t(most)].open = true, ++opened, total = std::max(total, float(after));
         return most;
-    }
-    // A strong gun's bullet goes right through: where it comes out opens as well, so one of the two shows whichever side
-    // they fall on. Returns that wound, a new one or one that was there; -1 where one is open already.
-    int through(Vec at, Vec in) {
-        float away = 0;
-        int i = nearest(at, &away);
-        if (i >= 0 && wounds[size_t(i)].open && away < 0.1f) return -1;
-        if (i < 0 || away > kMerge) {
-            wounds.push_back({at, in});
-            wounds.back().out = true;
-            i = int(wounds.size()) - 1, ++outs;
-        }
-        wounds[size_t(i)].open = true;
-        return i;
     }
     // What the skin does: each wound's hollow, made shallower where several together would go too deep, the open ones last
     // (each starts from what the ones before it left).
@@ -197,6 +198,26 @@ inline void toSkin(Vec* at, Vec* in, float high) {
     *in = unit(*in, *in);
 }
 
+// Where somebody opens who was hit in the belly: in its middle, a little higher or lower, on the side that was hit, the front or the
+// back, and off the flank, where an arm hangs. `at` and `in` go there; `neck`: how high the neck begins. Returns how high up it is then
+// (0 at the root, 1 at the neck).
+constexpr float kChest = 0.52f;                        // above this much of the neck's height a hit is one in the chest, which doesn't open
+constexpr float kBellyLow = 0.24f, kBellyTop = 0.34f;  // where a belly opens, of the neck's height
+constexpr float kFlank = 0.6f;                         // of a torso's half width
+inline float intoBelly(Vec* at, Vec* in, float neck) {
+    if (neck < 0.1f) neck = 0.5f;
+    const float high = std::min(kBellyTop, std::max(kBellyLow, at->z / neck));
+    float x = at->x / kWide, y = at->y / kThick;
+    const float k = std::sqrt(x * x + y * y);
+    if (k > 1e-3f) x /= k, y /= k;
+    else x = 0, y = -1;
+    if (std::fabs(x) > kFlank) x = x < 0 ? -kFlank : kFlank, y = (y > 0 ? 1.f : -1.f) * std::sqrt(1 - kFlank * kFlank);
+    const float felt = 1 - 0.24f * std::max(0.f, y);  // at the back as deep under the skin as a hit there would be felt
+    *at = {x * kWide * felt, y * kThick * felt, high * neck};
+    toSkin(at, in, high);
+    return high;
+}
+
 // How much further out the skin is on a very heavy body (XXL): its mesh is bigger, while its bones and the shape the game
 // feels hits on are everybody's. Most at the belly, less at the chest, nothing at the sides, where an arm would give way as
 // well, and the back (tried on four of them).
@@ -217,17 +238,61 @@ inline Vec belly(float neck, uint32_t n) {
 // bleeds a two-hundredth of that most twice a second: 1 of 150, but 15 of 3000 with NPC Health at 20x. The lightest stab takes 27.
 inline bool bleeding(int before, int lost, int most) { return before <= most / 3 + 1 && lost <= most / 150 + 1; }
 
-// Where a bullet that went in there comes out: straight through and level, on the other side. `at` and `in` become that place's.
-// At the back that's as deep under the skin as a hit there would be felt.
-inline void across(Vec* at, Vec* in, float high) {
-    const Vec d = unit({in->x, in->y, 0}, {0, 1, 0});
-    const float aa = kWide * kWide, bb = kThick * kThick;
-    const float a = d.x * d.x / aa + d.y * d.y / bb, b = at->x * d.x / aa + at->y * d.y / bb, c = at->x * at->x / aa + at->y * at->y / bb - 1;
-    *at = *at + d * ((std::sqrt(std::max(0.f, b * b - a * c)) - b) / a);
-    const float felt = 1 - 0.24f * std::max(0.f, at->y / kThick);
-    at->x *= felt, at->y *= felt;
-    toSkin(at, in, high);
-}
+// How far out a thing somebody wears (or their skin) lies around a place of a torso, by the points of its model: `add` them all, in the
+// standing pose. Measured from the elliptic cylinder that the place is on, which is about how a body bends. A thing covers the place when
+// it has points on all four sides of it: a necklace, a beard or a shirt that is open there doesn't.
+struct Cover {
+    static constexpr float kReach = 0.08f;
+    Vec at, out, side;
+    float round = 1;  // of the place, 1 on the ellipse
+    std::vector<float> off;
+    int sides[4] = {};
+    explicit Cover(Vec place) : at(place) {
+        out = unit(Vec{at.x / (kWide * kWide), at.y / (kThick * kThick), 0}, Vec{0, -1, 0});
+        side = {-out.y, out.x, 0};
+        round = std::sqrt(at.x * at.x / (kWide * kWide) + at.y * at.y / (kThick * kThick));
+    }
+    bool add(Vec p) {  // whether it's near
+        const Vec d = p - at;
+        const float up = d.z, along = dot(d, side), h = dot(d, out);
+        if (!(up * up + along * along < kReach * kReach) || h < -0.09f || h > 0.14f) return false;
+        const float x = p.x / (kWide * kWide), y = p.y / (kThick * kThick), k = std::sqrt(x * p.x + y * p.y);
+        off.push_back((k - round) * k / std::max(1e-3f, std::sqrt(x * x + y * y)));
+        const float u = std::fabs(up), a = std::fabs(along);
+        if (a > 0.015f && u < 1.5f * a) ++sides[along > 0];
+        if (u > 0.015f && a < 1.5f * u) ++sides[2 + (up > 0)];
+        return true;
+    }
+    bool covers() const { return sides[0] > 0 && sides[1] > 0 && sides[2] > 0 && sides[3] > 0 && off.size() > 7; }
+    float height() const {  // nearly the furthest: a shirt's inside, a seam and a pocket are points as well
+        std::vector<float> v = off;
+        const auto k = v.begin() + std::ptrdiff_t(v.size() * 85 / 100);
+        std::nth_element(v.begin(), k, v.end());
+        return *k;
+    }
+};
+
+// The plane that skin or clothes make around a place. Each of their points was at (x, y) from the place, to the right and up, metres, and is at
+// `now`; the nearer, the more it counts. `at`: where the place is on it now; `right`, `up`: where a metre in those ways leads.
+struct Plane {
+    double m[6] = {}, v[3][3] = {};  // sums of w, wx, wy, wxx, wxy, wyy; and of those by the point's three numbers
+    void add(float x, float y, Vec now) {
+        const double r = (double(x) * x + double(y) * y) / (0.045 * 0.045), w = 1 / ((1 + r) * (1 + r)), by[3] = {w, w * x, w * y}, to[3] = {now.x, now.y, now.z};
+        m[0] += w, m[1] += by[1], m[2] += by[2], m[3] += by[1] * x, m[4] += by[1] * y, m[5] += by[2] * y;
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) v[i][j] += by[i] * to[j];
+    }
+    bool solve(Vec* at, Vec* right, Vec* up) const {
+        const double a = m[3] * m[5] - m[4] * m[4], b = m[2] * m[4] - m[1] * m[5], c = m[1] * m[4] - m[2] * m[3], det = m[0] * a + m[1] * b + m[2] * c;
+        if (!(std::fabs(det) > 1e-12)) return false;
+        const double in[3][3] = {{a, b, c}, {b, m[0] * m[5] - m[2] * m[2], m[1] * m[2] - m[0] * m[4]}, {c, m[1] * m[2] - m[0] * m[4], m[0] * m[3] - m[1] * m[1]}};
+        float out[3][3];
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) out[i][j] = float((in[i][0] * v[0][j] + in[i][1] * v[1][j] + in[i][2] * v[2][j]) / det);
+        *at = {out[0][0], out[0][1], out[0][2]}, *right = {out[1][0], out[1][1], out[1][2]}, *up = {out[2][0], out[2][1], out[2][2]};
+        return std::isfinite(length(*at) + length(*right) + length(*up));
+    }
+};
 
 // What fills an open wound, seen from outside: four pieces of brain stuck together in the middle, and around and under them,
 // when everything is asked for, two kidneys, muscle, and guts in a belly or ribs in a chest. Each one's middle from the
@@ -266,6 +331,33 @@ inline int fill(uint32_t seed, bool everything, bool chest, Lump (&all)[kLumps])
     return n;
 }
 
+// A hollow in one dword, for the game's own programs (goreskin.cpp): its place (to 2 mm across and 1.5 mm up), how steeply the way
+// in goes down, and how deep it is: 0 to 6 as hits make it, 7 an open one, whose floor the programs make by themselves. The way in
+// itself isn't there: it's that of the torso's ellipse (toSkin). Never 0.
+constexpr int kPacked = 6;  // of one body, the most that fit: open ones first, then the deepest
+inline uint32_t packed(const Dent& d) {
+    const auto step = [](float v, float from, float by, int most) { return uint32_t(std::min(float(most), std::max(0.f, std::round((v - from) / by)))); };
+    const float level = std::hypot(d.in.x, d.in.y);
+    const uint32_t down = level > 1e-3f ? step(-d.in.z / level, 0, 0.65f / 3, 3) : 0u, deep = d.flat > 0 ? 7u : step(d.d, 0.015f, 0.0055f, 6);
+    return step(d.at.x, -0.255f, 0.002f, 255) | step(d.at.y, -0.255f, 0.002f, 255) << 8 | step(d.at.z, -0.05f, 0.0015f, 511) << 16 | down << 25 | deep << 27;
+}
+struct Packed {
+    uint32_t words[kPacked] = {};
+    Dent dents[kPacked];
+    int n = 0, open = 0;  // the open ones come first
+};
+inline Packed packed(const Body& b, int after) {
+    std::vector<Dent> all;
+    for (const Dent& d : b.dents(after))
+        if (d.flat == kFlat || (d.flat <= 0 && d.d > 0.008f)) all.push_back(d);  // (not the four around an open one's middle)
+    std::stable_sort(all.begin(), all.end(), [](const Dent& x, const Dent& y) { return x.flat > 0 || y.flat > 0 ? x.flat > y.flat : x.d > y.d; });
+    Packed out;
+    for (; out.n < kPacked && out.n < int(all.size()); ++out.n) {
+        const Dent& d = out.dents[out.n] = all[size_t(out.n)];
+        out.words[out.n] = packed(d), out.open += d.flat > 0;
+    }
+    return out;
+}
 // Flesh that flies out of a wound and stays where it lands. No physics: its whole way is worked out when it leaves, as the
 // pieces are drawn much smaller than what the game would bump into things with. In the world: metres, z up.
 constexpr float kFalls = 9.81f;

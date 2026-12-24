@@ -1,0 +1,424 @@
+// Kerosene - Enhanced Gore on any layer (wounds.cpp): bodies give way without the layer's help.
+//
+// Two things are needed for a hollow in somebody's body: the programs that shape people have to know where it is, and move the
+// points of skin and clothes in it. A layer can do both (vodka_wounds, wounds.cpp); this does them from inside the game:
+//
+//   The programs. 21 of the game's compute programs shape people, for the picture and for its ray tracing. The game hands all of
+//   them to the device while it starts, as containers with the console's own code in them, and every layer translates what it is
+//   handed. So before that the game's import of D3D12XboxCreateDevice is taken over, and with the device it gets (or has, when
+//   the plugins are loaded a moment later than that), the three methods that make compute programs (slots 11, 62 and 86): when
+//   one of the 21 comes by, known by its size and digest, the layer is handed a copy with our instructions behind the game's and
+//   jumps to them (gore_programs.h: only words of ours, and the few that must be there first). Once all have come by, everything
+//   is put back as it was. The method, and what a container looks like inside, are from VI-Ultrawide by outcome
+//   (github.com/outcome/VI-Ultrawide), which rewrites the lighting's programs like that; the code here is Kerosene's own.
+//
+//   Where the hollows are. Every shader that draws somebody is handed a record of 416 bytes about them. Of it, 19 dwords are read
+//   by none of the 2,846 programs that can (each was looked through). One of those that are always 0 says that there are wounds,
+//   and how far the clothes hang off the skin over them (wound::looseness), six more hold one wound each (wound::packed). They're
+//   written after the game brought the record up to date, once a frame, for whoever has wounds; the game copies the whole record
+//   to the card anyway.
+//
+// How it's kept safe: game build 1.0.2.1 only; a program that isn't exactly the expected one is left alone, and so is every other;
+// nothing changes for somebody without wounds, to the bit; what is read or written of the game's is under SEH.
+#include "engine.h"
+#include "gore_programs.h"
+#include "kerosene.h"
+#include "ttpf.h"
+
+#include <atomic>
+#include <cstring>
+
+namespace goreskin {
+namespace {
+uint32_t u32(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }
+uint64_t u64(const uint8_t* p) { uint64_t v; memcpy(&v, p, 8); return v; }
+void put32(uint8_t* p, uint32_t v) { memcpy(p, &v, 4); }
+void put64(uint8_t* p, uint64_t v) { memcpy(p, &v, 8); }
+
+const gore::Program* programOf(const uint8_t* c, size_t n) {
+    if (!c || n < 64) return nullptr;
+    for (const gore::Program& p : gore::kPrograms)
+        if (p.size == n && !memcmp(c, "DXBC", 4) && !memcmp(c + 4, p.digest, 16)) return &p;
+    return nullptr;
+}
+// What a zlib stream is when nothing is packed: whoever unpacks it can't tell.
+void zstore(const std::vector<uint8_t>& raw, std::vector<uint8_t>* out) {
+    out->insert(out->end(), {0x78, 0x01});
+    uint32_t a = 1, b = 0;
+    for (size_t at = 0; at < raw.size();) {
+        const size_t n = std::min<size_t>(65535, raw.size() - at);
+        const uint8_t head[5] = {uint8_t(at + n == raw.size()), uint8_t(n), uint8_t(n >> 8), uint8_t(~n), uint8_t(~n >> 8)};
+        out->insert(out->end(), head, head + 5);
+        out->insert(out->end(), raw.begin() + long(at), raw.begin() + long(at + n));
+        at += n;
+    }
+    for (uint8_t x : raw) a = (a + x) % 65521, b = (b + a) % 65521;
+    const uint32_t sum = b << 16 | a;
+    out->insert(out->end(), {uint8_t(sum >> 24), uint8_t(sum >> 16), uint8_t(sum >> 8), uint8_t(sum)});
+}
+}  // namespace
+
+// The container with the program's instructions in it (a DXBC container's DXIL part has an index, XDAT, whose entry of kind 0x0D is
+// a zlib stream with the console's program and what is known about it). Empty: it isn't what they were made for.
+std::vector<uint8_t> remade(const uint8_t* c, size_t size) {
+    const gore::Program* p = programOf(c, size);
+    if (!p || u32(c + 24) != size) return {};
+    const uint32_t parts = u32(c + 28);
+    if (parts == 0 || parts > 64 || 32 + 4 * size_t(parts) > size) return {};
+    std::vector<uint8_t> out(c, c + 32 + 4 * size_t(parts));
+    bool done = false;
+    for (uint32_t i = 0; i < parts; ++i) {
+        const size_t at = u32(c + 32 + 4 * i);
+        if (at + 8 > size || u32(c + at + 4) > size - at - 8) return {};
+        std::vector<uint8_t> d(c + at + 8, c + at + 8 + u32(c + at + 4));
+        if (!memcmp(c + at, "DXIL", 4)) {
+            if (d.size() < 0x24 || memcmp(&d[0x18], "XDAT", 4)) return {};
+            size_t entry = 0;
+            for (uint32_t e = 0; e < std::min(u32(&d[0x1C]), 64u) && !entry; ++e)
+                if (0x24 + 12 * size_t(e) + 12 <= d.size() && u32(&d[0x24 + 12 * size_t(e)]) == 0x0D) entry = 0x24 + 12 * size_t(e);
+            if (!entry) return {};
+            const size_t from = u32(&d[entry + 4]), len = u32(&d[entry + 8]);
+            if (from + len > d.size() || len < 24 || memcmp(&d[from], "XBCH", 4) || u32(&d[from + 4]) != 3) return {};
+            const uint64_t packed = u64(&d[from + 8]), unpacked = u64(&d[from + 16]);
+            if (packed > len - 24 || unpacked < 0x100 || unpacked > (16u << 20)) return {};
+            std::vector<uint8_t> raw(size_t(unpacked), uint8_t(0));  // "FSSM", version, size of what follows; there the compute record's place at 0x60
+            if (!ttpf::unzlib(&d[from + 24], size_t(packed), raw.data(), raw.size()) || memcmp(raw.data(), "FSSM", 4) || u64(&raw[8]) != raw.size() - 16) return {};
+            const uint64_t rec = u64(&raw[16 + 0x60]);
+            if (rec > raw.size() - 16 - 0x54) return {};
+            uint8_t* r = &raw[16 + size_t(rec)];  // where the program is, its size, and at +0x50 its registers
+            const uint64_t code = u64(r), bytes = u64(r + 8);
+            if (bytes != p->code || code > raw.size() - 16 - bytes) return {};
+            std::vector<uint8_t> prog(&raw[16 + size_t(code)], &raw[16 + size_t(code)] + bytes);
+            for (int k = 0; k < p->nPlaces; ++k) {
+                const gore::Place& q = p->places[k];
+                for (int w = 0; w < q.n; ++w) {
+                    if (q.at + 4 * size_t(w) + 4 > prog.size() || u32(&prog[q.at + 4 * size_t(w)]) != q.was[w]) return {};
+                    put32(&prog[q.at + 4 * size_t(w)], q.now[w]);
+                }
+            }
+            for (int k = 0; k < p->nMore; ++k) {
+                uint8_t w[4];
+                put32(w, p->more[k]);
+                prog.insert(prog.end(), w, w + 4);
+            }
+            put32(r + 0x50, (u32(r + 0x50) & ~0x3FFu) | std::max(u32(r + 0x50) & 0x3FF, uint32_t(p->vgprs)));
+            const size_t where = (raw.size() - 16 + 255) & ~size_t(255);
+            put64(r, where), put64(r + 8, prog.size());
+            raw.resize(16 + where);
+            raw.insert(raw.end(), prog.begin(), prog.end());
+            put64(&raw[8], raw.size() - 16);
+            std::vector<uint8_t> z;
+            zstore(raw, &z);
+            d.resize((d.size() + 3) & ~size_t(3));
+            const size_t blob = d.size();
+            d.insert(d.end(), {'X', 'B', 'C', 'H', 3, 0, 0, 0});
+            d.resize(d.size() + 16);
+            put64(&d[blob + 8], z.size()), put64(&d[blob + 16], raw.size());
+            d.insert(d.end(), z.begin(), z.end());
+            put32(&d[entry + 4], uint32_t(blob)), put32(&d[entry + 8], uint32_t(24 + z.size()));
+            d.resize((d.size() + 3) & ~size_t(3));
+            done = true;
+        }
+        put32(&out[32 + 4 * size_t(i)], uint32_t(out.size()));
+        out.insert(out.end(), c + at, c + at + 4);
+        out.resize(out.size() + 4);
+        put32(&out[out.size() - 4], uint32_t(d.size()));
+        out.insert(out.end(), d.begin(), d.end());
+    }
+    if (!done) return {};
+    put32(&out[24], uint32_t(out.size()));
+    uint64_t sum = 0xCBF29CE484222325ull;  // its digest: another program, for a layer that keeps translations by that; and another one again when the instructions change
+    for (size_t i = 20; i < out.size(); ++i) sum = (sum ^ out[i]) * 0x100000001B3ull;
+    put64(&out[4], u64(c + 4) ^ sum);
+    return out;
+}
+
+#if defined(_WIN32) && defined(_MSC_VER)
+namespace {
+constexpr const char* kEnv = "KEROSENE_GORE_PROGRAMS";  // which have been handed over, for the next Kerosene in this game (an Insert reload)
+std::atomic<uint32_t> g_done{0};
+uint32_t handedOver() {
+    char v[16] = {};
+    return g_done.load() | (GetEnvironmentVariableA(kEnv, v, sizeof v) ? uint32_t(strtoul(v, nullptr, 16)) : 0u);
+}
+constexpr uint32_t kAll = (1u << gore::kProgramCount) - 1;
+
+// ---- the device's methods -----------------------------------------------------------------------
+using CreateDevice = long (*)(void*, void*, void*, void***);
+using Compute = long (*)(void*, const uint64_t*, const void*, void**);
+using ComputeX = long (*)(void*, const uint64_t*, unsigned, void*, const void*, void**);
+constexpr int kSlots[3] = {11, 62, 86};  // CreateComputePipelineState, CreateComputePipelineStateX, CreatePipelineState
+// What the game's pointers are set to: a jump to our function that is never freed, and that leads to what was there once this
+// Kerosene is gone. Another mod may do the same on top of ours and keep this address.
+struct Door {
+    uint8_t jump[8];  // jmp [rip+2]
+    void* to;
+    void* was;
+};
+Door* g_doors = nullptr;    // the device's three methods, and at 3 the import
+void** g_import = nullptr;  // the game's import of D3D12XboxCreateDevice
+void** g_table = nullptr;   // the device's methods
+std::atomic<int> g_inside{0};
+std::atomic<bool> g_taken{false};
+ULONGLONG g_came = 0;       // when this Kerosene was loaded
+constexpr int kImport = 3;
+
+void* door(int i, void* ours, void* was) {
+    if (!g_doors) g_doors = static_cast<Door*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!g_doors) return nullptr;
+    Door& d = g_doors[i];
+    const uint8_t jump[8] = {0xFF, 0x25, 0x02, 0x00, 0x00, 0x00, 0xCC, 0xCC};
+    memcpy(d.jump, jump, sizeof jump);
+    d.to = ours, d.was = was;
+    FlushInstructionCache(GetCurrentProcess(), &d, sizeof d);
+    return &d;
+}
+
+bool write(void** at, void* v) {
+    DWORD old = 0;
+    if (!VirtualProtect(at, sizeof(void*), PAGE_READWRITE, &old)) return false;
+    InterlockedExchangePointer(at, v);
+    VirtualProtect(at, sizeof(void*), old, &old);
+    return true;
+}
+void giveBack();
+const gore::Program* guardedProgram(const void* c, uint64_t size) {
+    __try {
+        return programOf(static_cast<const uint8_t*>(c), size_t(size));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+// The copy to hand over for the container at `c`, never freed (a layer may translate it later); null: hand over the game's.
+const uint8_t* swapped(const void* c, uint64_t size, uint64_t* newSize) {
+    const gore::Program* p = guardedProgram(c, size);
+    if (!p) return nullptr;
+    const std::vector<uint8_t> v = remade(static_cast<const uint8_t*>(c), size_t(size));
+    auto* keep = v.empty() ? nullptr : static_cast<uint8_t*>(VirtualAlloc(nullptr, v.size(), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!keep) return util::log("goreskin: %s isn't what was expected: left alone", p->name), nullptr;
+    memcpy(keep, v.data(), v.size());
+    *newSize = v.size();
+    const uint32_t bit = 1u << uint32_t(p - gore::kPrograms), now = g_done.fetch_or(bit) | bit;
+    char s[16];
+    snprintf(s, sizeof s, "%x", now);
+    SetEnvironmentVariableA(kEnv, s);
+    return keep;
+}
+struct Inside {
+    Inside() { g_inside.fetch_add(1); }
+    ~Inside() {
+        static std::atomic<bool> told{false};
+        if (g_done.load() == kAll) {  // all have come by
+            giveBack();
+            if (!told.exchange(true)) util::log("goreskin: the %d programs that shape people know wounds now, %d ms after Kerosene came", gore::kProgramCount, int(GetTickCount64() - g_came));
+        }
+        g_inside.fetch_sub(1);
+    }
+};
+// D3D12_COMPUTE_PIPELINE_STATE_DESC as eight-byte words: root signature, the container, its size, and four more.
+long compute(void* self, const uint64_t* desc, const void* iid, void** out) {
+    Inside in;
+    uint64_t d[7];
+    if (desc)
+        if (memcpy(d, desc, sizeof d); const uint8_t* c = swapped(reinterpret_cast<const void*>(d[1]), d[2], &d[2])) d[1] = reinterpret_cast<uint64_t>(c), desc = d;
+    return reinterpret_cast<Compute>(g_doors[0].was)(self, desc, iid, out);
+}
+long computeX(void* self, const uint64_t* desc, unsigned n, void* more, const void* iid, void** out) {
+    Inside in;
+    uint64_t d[7];
+    if (desc)
+        if (memcpy(d, desc, sizeof d); const uint8_t* c = swapped(reinterpret_cast<const void*>(d[1]), d[2], &d[2])) d[1] = reinterpret_cast<uint64_t>(c), desc = d;
+    return reinterpret_cast<ComputeX>(g_doors[1].was)(self, desc, n, more, iid, out);
+}
+// A stream: its size and where it is; there one thing after another, a type and its data. A compute program is type 6.
+long stream(void* self, const uint64_t* desc, const void* iid, void** out) {
+    Inside in;
+    std::vector<uint64_t> all;
+    uint64_t d[2];
+    if (desc && desc[1] && desc[0] >= 24 && desc[0] < 4096) {
+        all.assign(reinterpret_cast<const uint64_t*>(desc[1]), reinterpret_cast<const uint64_t*>(desc[1]) + desc[0] / 8);
+        for (size_t i = 0; i < all.size();) {
+            const uint32_t type = uint32_t(all[i]);
+            if (type == 6 && i + 2 < all.size()) {
+                if (const uint8_t* c = swapped(reinterpret_cast<const void*>(all[i + 1]), all[i + 2], &all[i + 2])) {
+                    all[i + 1] = reinterpret_cast<uint64_t>(c);
+                    d[0] = desc[0], d[1] = reinterpret_cast<uint64_t>(all.data()), desc = d;
+                }
+                break;
+            }
+            const size_t step = type == 0 ? 2 : type == 9 || type == 13 || type == 14 || type == 16 || type == 18 || type == 20 ? 1 : type == 12 || type == 19 ? 3 : 0;
+            if (!step) break;
+            i += step;
+        }
+    }
+    return reinterpret_cast<Compute>(g_doors[2].was)(self, desc, iid, out);
+}
+void* const kOurs[3] = {reinterpret_cast<void*>(&compute), reinterpret_cast<void*>(&computeX), reinterpret_cast<void*>(&stream)};
+void giveBack() {
+    if (void** t = g_table)
+        for (int i = 0; i < 3; ++i)
+            if (t[kSlots[i]] == &g_doors[i]) write(&t[kSlots[i]], g_doors[i].was);
+}
+void take(void** t, const char* when) {
+    if (g_taken.exchange(true)) return;
+    for (int i = 0; i < 3; ++i) door(i, kOurs[i], t[kSlots[i]]);
+    g_table = t;
+    bool ok = true;
+    for (int i = 0; i < 3; ++i) ok = write(&t[kSlots[i]], &g_doors[i]) && ok;
+    util::log("goreskin: the game %s its device: %s", when, ok ? "waiting for the programs that shape people" : "its methods can't be changed");
+}
+long createDevice(void* adapter, void* params, void* iid, void*** out) {
+    g_inside.fetch_add(1);
+    const long hr = reinterpret_cast<CreateDevice>(g_doors[kImport].was)(adapter, params, iid, out);
+    if (hr >= 0 && out && *out) take(static_cast<void**>(**out), "made");  // object -> its methods
+    g_inside.fetch_sub(1);
+    return hr;
+}
+// The methods of the device the game has already, null while it has none. Where it keeps it: its only call of
+// D3D12XboxCreateDevice says so (lea r9, [the device]).
+constexpr uint32_t kDevice = 0x075DF048, kDeviceCall = 0x02478573;
+void** methodsNow(const uint8_t* base) {
+    __try {
+        const uint8_t* at = base + kDeviceCall;
+        if (at[0] != 0x4C || at[1] != 0x8D || at[2] != 0x0D || kDeviceCall + 7 + u32(at + 3) != kDevice) return nullptr;
+        void** const device = *reinterpret_cast<void** const*>(base + kDevice);
+        return device ? static_cast<void**>(*device) : nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+// The game's import of D3D12XboxCreateDevice, by its name, in the imports listed at `list`.
+void** importOf(uint8_t* base, uint32_t list) {
+    __try {
+        for (auto* d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + list); d->Name; ++d) {
+            if (_strnicmp(reinterpret_cast<char*>(base + d->Name), "d3d12", 5) || !d->OriginalFirstThunk) continue;
+            auto* name = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + d->OriginalFirstThunk);
+            auto* at = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + d->FirstThunk);
+            for (; name->u1.AddressOfData; ++name, ++at) {
+                if (IMAGE_SNAP_BY_ORDINAL64(name->u1.Ordinal)) continue;
+                if (!strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + name->u1.AddressOfData)->Name, "D3D12XboxCreateDevice")) return reinterpret_cast<void**>(&at->u1.Function);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return nullptr;
+}
+// Where its header says they're listed; a layer may have put a list of its own there (vodka-rdna does), but the game's is still
+// where 1.0.2.1 has it.
+uint32_t listed(const uint8_t* base) {
+    __try {
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+        if (dos->e_magic == IMAGE_DOS_SIGNATURE && nt->Signature == IMAGE_NT_SIGNATURE) return nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return 0;
+}
+constexpr uint32_t kImports = 0x06791AB4;
+
+// ---- the records -------------------------------------------------------------------------------
+constexpr size_t kFields = 0x20;                    // the 416 bytes in the game's object
+constexpr size_t kHeader = 0x10C, kFirst = 0x34;   // of them: whether there are wounds and how loose the clothes are, and six wounds
+constexpr uint32_t kUpload = 0x050B6BD0;            // marks one to be copied to the card
+constexpr uint8_t kUploadBytes[] = {0x0F, 0xB6, 0x41, 0x18, 0xA8, 0x02, 0x74, 0x01, 0xC3, 0x48, 0x8B, 0x51, 0x08, 0x48, 0x85, 0xD2};
+struct Skin {
+    std::atomic<uint64_t> ped{0};
+    std::atomic<uint32_t> w[wound::kPacked] = {}, head{0};
+};
+Skin g_skins[64];
+std::atomic<int> g_top{0};
+std::atomic<int> g_fault{0};
+void (*g_upload)(uintptr_t) = nullptr;
+
+void onRecord(uintptr_t record, uintptr_t ped) {
+    __try {
+        auto* head = reinterpret_cast<uint32_t*>(record + kFields + kHeader);
+        for (int i = 0, top = g_top.load(std::memory_order_acquire); i < top; ++i) {
+            const Skin& s = g_skins[i];
+            if (s.ped.load(std::memory_order_acquire) != ped) continue;
+            auto* w = reinterpret_cast<uint32_t*>(record + kFields + kFirst);
+            for (int k = 0; k < wound::kPacked; ++k) w[k] = s.w[k].load(std::memory_order_relaxed);
+            *head = s.head.load(std::memory_order_relaxed);
+            g_upload(record);
+            return;
+        }
+        if (*head) *head = 0, g_upload(record);  // whole again, or somebody else's record now
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_fault.store(1);
+    }
+}
+bool bound() {
+    static int state = 0;  // 0 not tried, 1 usable, -1 not
+    if (g_fault.load()) return false;
+    if (state) return state > 0;
+    if (!bodyshape::supported(nullptr)) return state = -1, false;
+    const auto base = reinterpret_cast<uintptr_t>(getGameBase());
+    bool same = false;
+    __try {
+        same = !memcmp(reinterpret_cast<const void*>(base + kUpload), kUploadBytes, sizeof kUploadBytes);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    if (!same) return state = -1, util::log("goreskin: the game's records aren't where 1.0.2.1 has them"), false;
+    g_upload = reinterpret_cast<void (*)(uintptr_t)>(base + kUpload);
+    if (!bodyshape::recordHook(&onRecord)) return false;  // tried again, or it said why
+    state = 1;
+    return true;
+}
+}  // namespace
+
+void watch() {
+    char v[16] = {};
+    if (handedOver()) return;  // a reload: the programs were made long ago
+    if (GetEnvironmentVariableA("KEROSENE_GORE_SKIN", v, sizeof v) && v[0] == '0') return;
+    auto* base = reinterpret_cast<uint8_t*>(getGameBase());
+    void** at = nullptr;
+    if (base)
+        for (uint32_t list : {listed(base), kImports})
+            if (list && !at) at = importOf(base, list);
+    if (!at || !*at) return util::log("goreskin: the game's device can't be watched (%s)", !base ? "no game yet" : at ? "the import isn't filled in yet" : "no such import");
+    g_came = GetTickCount64();
+    void* const d = door(kImport, reinterpret_cast<void*>(&createDevice), *at);
+    if (d && write(at, d)) g_import = at;
+    if (void** t = d ? methodsNow(base) : nullptr) take(t, "had");
+}
+bool ready() {
+    static uint32_t told = ~0u;
+    const uint32_t have = handedOver();
+    if (have != told) told = have, util::log("goreskin: %d of %d programs know wounds", int(__popcnt(have)), gore::kProgramCount);
+    for (int i = 0; i < gore::kProgramCount; ++i)  // those for the picture have to be there; without one for the ray tracing (bvh) only its shadow stays whole
+        if (!(have >> i & 1) && strncmp(gore::kPrograms[i].name, "bvh_", 4)) return false;
+    return bound();
+}
+bool late() { return g_import && handedOver() != kAll; }
+void set(uint64_t ped, const uint32_t* wounds, int n, uint32_t head) {
+    int at = -1, top = g_top.load();
+    for (int i = 0; i < top && at < 0; ++i)
+        if (g_skins[i].ped.load() == ped) at = i;
+    if (n <= 0) {
+        if (at >= 0) g_skins[at].ped.store(0, std::memory_order_release);
+        return;
+    }
+    for (int i = 0; i < int(std::size(g_skins)) && at < 0; ++i)
+        if (!g_skins[i].ped.load()) at = i;
+    if (at < 0) return;
+    for (int k = 0; k < wound::kPacked; ++k) g_skins[at].w[k].store(k < n ? wounds[k] : 0u, std::memory_order_relaxed);
+    g_skins[at].head.store(head, std::memory_order_relaxed);
+    g_skins[at].ped.store(ped, std::memory_order_release);
+    if (at >= top) g_top.store(at + 1, std::memory_order_release);
+}
+void shutdown() {
+    if (!g_doors) return;
+    if (g_import && *g_import == &g_doors[kImport]) write(g_import, g_doors[kImport].was);
+    giveBack();
+    for (int i = 0; i <= kImport; ++i)
+        if (g_doors[i].was) InterlockedExchangePointer(&g_doors[i].to, g_doors[i].was);
+    for (int i = 0; i < 2000 && g_inside.load() > 0; ++i) Sleep(1);
+}
+#else
+void watch() {}
+bool ready() { return false; }
+bool late() { return false; }
+void set(uint64_t, const uint32_t*, int, uint32_t) {}
+void shutdown() {}
+#endif
+}  // namespace goreskin

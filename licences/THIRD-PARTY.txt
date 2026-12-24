@@ -1,13 +1,14 @@
 This archive is Enhanced Gore: a modified build of Kerosene 0.14.1-alpha (MIT, see Kerosene-LICENSE.txt), not an official
 release of Kerosene or of ViceHook. Please don't report problems with it to their authors. What follows is Kerosene's own
-list; its changes for Enhanced Gore are at https://github.com/ChuangHoward902/gta6-deep-wounds
+list; its changes for Enhanced Gore are at https://github.com/ChuangHoward902/gta6-enhanced-gore
 
 Third-party material in Kerosene
 ================================
 
 ViceHook (MIT) - https://github.com/0x000NULL/vicehook
   ViceHook.dll here is ViceHook 0.27.0 with a few fixes of our own (its picture is drawn on the swap chain's own queue;
-  used pool slots are read one byte at a time; task types are looked for in up to 512 of a program's modules).
+  used pool slots are read one byte at a time; task types are looked for in up to 512 of a program's modules; the
+  engine's places are looked for side by side, so plugins load sooner).
   Licence: ViceHook-LICENSE.txt. Its own third-party notes: ViceHook-NOTICE.md.
 
 SDL 3 (zlib) - https://libsdl.org, https://github.com/libsdl-org/SDL
@@ -24,6 +25,12 @@ Wallet method (MIT) - KillianG/gta6-mod-sdk (src/game/wallet.cpp) and letilav0/V
   inventory item through the game's own functions: the item, the buckets and the function addresses for game build
   1.0.2.1, and KillianG's byte checks before any call. Kerosene's code (src/wallet.cpp) is its own.
   https://github.com/KillianG/gta6-mod-sdk  https://github.com/letilav0/VISE
+
+Reaching the game's shader programs (MIT; used as research) - VI-Ultrawide by outcome
+  Enhanced Gore's bodies that open (src/goreskin.cpp) follow its finding of how to change a program before the layer
+  translates it: the game's import of D3D12XboxCreateDevice, the device's methods that make compute programs, and where
+  the console's code lies in a container. What is put into the programs, and Kerosene's code, are its own.
+  https://github.com/outcome/VI-Ultrawide
 
 Fix Game Weather (used as research; 0.13.0) - the launch build's stuck weather
   - lowbit, ps5-gta6-weather (GPL-3.0, https://github.com/lowbit/ps5-gta6-weather): the season left on winter, the
@@ -217,6 +224,12 @@ Training Levels: muscle and weight - worldsmith by worldsmithh (core/src/body.rs
   listings on leonidapedia.wiki. Only those numbers are used; no worldsmith code is included, and Kerosene's code
   (src/training_data.cpp, src/training_menu.cpp, from Daniel210191's pull request #134) is its own.
   https://github.com/worldsmithh/WorldSmithTrainerVI
+
+Where clothes and skin are (Enhanced Gore) - Leonida Continued by Project Leonida (docs/character_skeleton.md, GPL-3.0, used as research)
+  What is inside an open wound is level with the clothes over it. For that Kerosene reads the models the game has loaded for
+  somebody: which fields hold a point's weights and bones, and that a shape names its bones by their hashes, are from that
+  document. Only those facts are used; no code of theirs is included, and Kerosene's code (src/bodyshape.cpp) is its own.
+  https://github.com/ProjectLeonida/mandy
 
 Heat tier hashes - worldsmith by worldsmithh (core/src/wanted.rs, GPL-3.0-or-later)
   Clear Heat recognizes a police record by its heat tier, one of the six criminal-status hashes worldsmith lists

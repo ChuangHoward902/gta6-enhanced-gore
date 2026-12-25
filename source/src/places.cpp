@@ -11,6 +11,10 @@
 #include "kerosene.h"
 #include "version.h"
 
+#if defined(_WIN32) && defined(_MSC_VER)
+#include <psapi.h>
+#endif
+
 namespace places {
 #if defined(_WIN32) && defined(_MSC_VER)
 namespace {
@@ -60,19 +64,44 @@ bool look(const List& l, uint32_t* most, uint32_t* used) {
     *most = v[1], *used = v[2];
     return true;
 }
+bool isGame(uint8_t* base) {
+    uint32_t pe = 0, stamp = 0;
+    return base && peek(base + 0x3C, &pe, 4) && pe >= 0x40 && pe <= 0x1000 && peek(base + pe + 8, &stamp, 4) && stamp == KEROSENE_GAME_BUILD;
+}
 }  // namespace
 
+// The same without ViceHook, for a layer that loads the plugins by itself before the game runs (LarpMoreBetter): ViceHook comes to them some four seconds
+// later, and the game may have made its lists by then. Nothing is logged here: watch() says it.
+void early() {
+    HMODULE all[1024];
+    DWORD need = 0;
+    if (!EnumProcessModules(GetCurrentProcess(), all, sizeof all, &need)) return;
+    for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024); i++) {
+        auto* base = reinterpret_cast<uint8_t*>(all[i]);
+        if (!isGame(base)) continue;
+        for (const List& l : kLists) {
+            uint8_t now[5] = {};
+            if (!peek(base + l.call, now, sizeof now) || memcmp(now, l.was, sizeof now)) return;
+        }
+        for (const List& l : kLists) {
+            uint8_t ours[5];
+            asOurs(l, ours);
+            write(base + l.call, ours);
+        }
+        return;
+    }
+}
 void watch() {
     auto* base = static_cast<uint8_t*>(getGameBase());
-    uint32_t pe = 0, stamp = 0;
-    if (!base || !peek(base + 0x3C, &pe, 4) || pe < 0x40 || pe > 0x1000 || !peek(base + pe + 8, &stamp, 4) || stamp != KEROSENE_GAME_BUILD) return;
+    if (!isGame(base)) return;
     g_base = base;
-    bool ready = true, late = false;
+    bool ready = true, late = false, before = true;
     for (const List& l : kLists) {
         uint8_t now[5] = {}, ours[5];
         uint32_t most = 0, used = 0;
         asOurs(l, ours);
         if (!peek(base + l.call, now, sizeof now) || (memcmp(now, l.was, sizeof now) && memcmp(now, ours, sizeof now))) ready = false;
+        before &= !memcmp(now, ours, sizeof now);
         late |= look(l, &most, &used) && most < l.places + kMore;
     }
     if (!ready) return util::log("places: the game isn't as expected there: %d objects at most", most());
@@ -81,7 +110,7 @@ void watch() {
         asOurs(l, ours);
         ready &= write(base + l.call, ours);
     }
-    util::log("places: %u more for objects%s%s", kMore, ready ? "" : " (not all of the lists)", late ? ", from the game's next start on: it has made its lists already" : "");
+    util::log("places: %u more for objects%s%s", kMore, ready ? "" : " (not all of the lists)", late ? ", from the game's next start on: it has made its lists already" : before ? ", since before the game ran" : "");
 }
 int most() {
     uint32_t least = 0;
@@ -108,6 +137,7 @@ void shutdown() {
     }
 }
 #else
+void early() {}
 void watch() {}
 int most() { return 400; }
 int left() { return 1000; }

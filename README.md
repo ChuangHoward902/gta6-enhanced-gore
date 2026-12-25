@@ -2,13 +2,13 @@
 
 A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they are hit, open at the belly with the organs inside, lose any limb, and leave limbs and flesh on the ground.
 
-**New in 1.3: one small file with a menu of its own.** `EnhancedGore.asi` needs nothing but the original ViceHook and replaces no other mod. It works on LARP, too.
+**New since 1.3: one small file with a menu of its own.** `EnhancedGore.asi` needs nothing but the original ViceHook and replaces no other mod. It works on LARP and LarpMoreBetter, too.
 
 [中文說明在下面](#中文說明)
 
 ## Download
 
-**[EnhancedGore-1.3.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.0/EnhancedGore-1.3.0.zip)** (443 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.3.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.1/EnhancedGore-1.3.1.zip)** (447 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -24,7 +24,8 @@ That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but
 |---|---|
 | vodka-rdna 1.4.2 | Tested, works |
 | LARP 1.3.1 for AMD | Tested, works |
-| LarpMoreBetter, VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
+| LarpMoreBetter 0.8.1 | Tested, works |
+| VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
 | ReVIctory | Not confirmed. The only version I have crashes on my card even without mods. Its shader translator accepts all of the mod's changes |
 
 Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.0, on one PC: Radeon RX 9070 XT, Ryzen 7 7800X3D, 64 GB DDR5-6000. Nothing in it is made for AMD only, but NVIDIA and Intel cards have not been tried.
@@ -99,6 +100,11 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 
 ## Changes
 
+**1.3.1**
+
+- Tested on LarpMoreBetter 0.8.1. There, the room for up to 1,000 pieces of flesh is now ready at every start
+- An arm or a leg on the ground no longer ends up hanging in the air
+
 **1.3**
 
 - One plugin file: Kerosene and ViceHook stay as their authors made them
@@ -153,11 +159,11 @@ Please report problems here, not to those projects. Not affiliated with Rockstar
 
 GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去，肚子會打開並看得到內臟，四肢和頭都能打斷，斷肢和肉塊會留在地上。
 
-**1.3 新增：只剩一個小檔案，而且有自己的選單。** `EnhancedGore.asi` 只需要原版 ViceHook，不用換掉任何別的模組，LARP 也能用了。
+**1.3 開始：只剩一個小檔案，而且有自己的選單。** `EnhancedGore.asi` 只需要原版 ViceHook，不用換掉任何別的模組，LARP 和 LarpMoreBetter 也能用了。
 
 ## 下載
 
-**[EnhancedGore-1.3.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.0/EnhancedGore-1.3.0.zip)**（443 KB）：外掛、簡短說明和授權條款。
+**[EnhancedGore-1.3.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.1/EnhancedGore-1.3.1.zip)**（447 KB）：外掛、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -173,7 +179,8 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 |---|---|
 | vodka-rdna 1.4.2 | 測過，可以用 |
 | LARP 1.3.1（AMD 版） | 測過，可以用 |
-| LarpMoreBetter、VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
+| LarpMoreBetter 0.8.1 | 測過，可以用 |
+| VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
 | ReVIctory | 不確定。我手上唯一的版本不裝模組也會在我的顯示卡上當掉。它的著色器翻譯器接受模組的所有修改 |
 
 用 ViceHook 0.29.2 和 0.33.0、Kerosene 0.14.5-alpha、ViceMenu 0.33.0 測過，都在同一台電腦：Radeon RX 9070 XT、Ryzen 7 7800X3D、64 GB DDR5-6000。沒有只給 AMD 用的東西，但 NVIDIA 和 Intel 沒有試過。
@@ -228,6 +235,11 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.3.1**
+
+- 在 LarpMoreBetter 0.8.1 測過。在那裡每次啟動都能放到 1000 塊肉
+- 地上的手腳不會再飄到空中
 
 **1.3**
 

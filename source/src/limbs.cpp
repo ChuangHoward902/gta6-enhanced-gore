@@ -234,6 +234,15 @@ void put(const Limb& l, Vec middle, const Axes& a, bool all = true) {
         ENTITY::SET_ENTITY_ROTATION(l.cut[i], angles(now), 2, TRUE);
     }
 }
+// Whether the game has put it somewhere else since: now and then it stands a stand-in up again, and an arm that lay there hung in the air, a metre up.
+bool astray(const Limb& l, Vec middle, const Axes& a) {
+    float m[16];
+    if (!bodyshape::placeNow(l.obj, m)) return false;
+    const Vec at = middle - a.of(l.shape.middle);
+    const auto off = [](float d) { return std::fabs(d - 32.f * std::round(d / 32.f)); };
+    if (off(m[12] - at.x) > 0.03f || off(m[13] - at.y) > 0.03f || std::fabs(m[14] - at.z) > 0.03f) return true;
+    return wound::dot({m[0], m[1], m[2]}, a.a[0]) < 0.998f || wound::dot({m[8], m[9], m[10]}, a.a[2]) < 0.998f;
+}
 // Blood at the cut: `head` paints the clothes around it, `limb` lets some fly.
 void bleed(const Limb& l, Vec middle, const Axes& a, float head, float limb) {
     if (!gibs::ready()) return;
@@ -710,7 +719,13 @@ bool step(Limb& l, double now, float dt, int i) {
             else l.slid = was, l.stuck = true;
         }
     }
-    if (l.part == 1) put(l, l.way.at(l.t) + l.slid, turnAt(l, l.t), false);
+    if (l.part == 1) {
+        put(l, l.way.at(l.t) + l.slid, turnAt(l, l.t), false);
+    } else if (l.cutIn <= 0 && astray(l, l.way.at(l.t) + l.slid, turnAt(l, l.t))) {
+        put(l, l.way.at(l.t) + l.slid, turnAt(l, l.t));
+        static int told = 0;
+        if (told++ < 40) util::log("limbs: part %d was stood up by the game: back on the ground, %.1f s after it came down", l.part, now - l.since);
+    }
     if (!look) return true;
     l.stuck = false;
     // What it lay on may be gone (a car): then it falls on.

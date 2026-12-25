@@ -1078,6 +1078,7 @@ bool onlyLimb(uint64_t copy, const char* bone, const Held& how, const char* head
 // Somebody's body as it is now, as lines of some thickness, in the world. off: what is off, a bit for each part as BodyPlace counts them; heavy: an XXL body.
 int bodyRods(uint64_t ped, uint64_t off, bool heavy, wound::Rod* out, int most);
 bool limbShift(uint64_t copy, float q[4], float t[3]);  // in its own space all of it is turned by q and moved by t from now on; the copy has to go the other way
+bool placeNow(uint64_t ped, float out[16]);      // where the game has somebody now (axes in the world; place within a 32 m square of the map)
 bool holdsCopies();                              // the hook that all this needs is in; without it a copy would be seen whole
 struct LimbNow { wound::Vec at, away; float q[4] = {0, 0, 0, 1}; };  // a bone in the world: where it begins, the way there from the bone before it (length 1), how it's turned
 bool limbBone(uint64_t ped, const char* bone, const char* next, int* index, wound::Vec* to, LimbNow* now = nullptr);  // its number for attaching to somebody, and where the next one is in its space
@@ -1090,6 +1091,7 @@ bool sizeOf(uint64_t ped, float size);           // how big somebody is; the gam
 // person's wounds in a corner of their own record that nothing else reads.
 namespace goreskin {
 void watch();                          // DllMain: before the game makes its programs (no natives)
+void early();                          // DllMain without ViceHook in the game yet: the same, the game looked for here
 void again(double now);                // every frame: when this came after they were made, the game makes them once more
 bool ready();                          // the programs are in place, and the records can be reached
 bool late();                           // not in this run of the game: it had made them already when this came
@@ -1102,6 +1104,7 @@ void shutdown();                       // DllMain detach (no natives)
 // The game's lists of what scripts put into the world, longer than it makes them (places.cpp; 1.0.2.1 only). When one is full the game stops itself.
 namespace places {
 void watch();                          // DllMain: before the game makes them (no natives)
+void early();                          // DllMain without ViceHook in the game yet: the same, the game looked for here
 int most();                            // how many the shortest of them has room for
 int left();                            // how many more objects there's room for now
 void shutdown();                       // DllMain detach (no natives)

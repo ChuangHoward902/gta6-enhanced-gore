@@ -8,6 +8,8 @@
 
 #include <utility>
 
+#include <delayimp.h>
+
 HMODULE g_module = nullptr;
 
 namespace {
@@ -69,6 +71,16 @@ void run() {
         WAIT(0);
     }
 }
+// ViceHook's functions are looked up here and not by Windows (/DELAYLOAD), so that this file can be loaded before ViceHook. All of them or none: false for a
+// ViceHook that lacks one.
+bool bind() {
+    __try {
+        return SUCCEEDED(__HrLoadAllImportsForDll("ViceHook.dll"));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+bool g_bound = false;
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
@@ -76,12 +88,17 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
     case DLL_PROCESS_ATTACH:
         g_module = module;
         DisableThreadLibraryCalls(module);
+        // LarpMoreBetter loads every file in mods itself, by name and before the game runs: this one before ViceHook. What has to be there that early is done,
+        // and this load is over ("did not load" in the layer's log). ViceHook loads the file again.
+        if (!GetModuleHandleW(L"ViceHook.dll")) return places::early(), FALSE;
+        if (!(g_bound = bind())) return FALSE;
         goreskin::watch();  // before the game makes its programs (no natives)
         places::watch();    // before it makes its lists of objects (no natives)
         scriptRegister(module, run);
         scriptRegister(module, jobs::workerMain);
         break;
     case DLL_PROCESS_DETACH:
+        if (!g_bound) break;
         stop(reserved != nullptr);
         scriptUnregister(module);
         break;

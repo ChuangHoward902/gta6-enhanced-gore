@@ -2160,6 +2160,8 @@ bool belong(const Skel& s, int bone, uint32_t* seen, size_t words) {  // which b
     }
 }
 }  // namespace
+// Where the game has somebody now: their three axes, and their place within a square of the map (32 m; its height is the world's).
+bool placeNow(uint64_t ped, float out[16]) { return ped && check() && peek(uintptr_t(ped) + 0x40, out, 16 * sizeof(float)); }
 bool held(uint64_t ped, Held* out) {
     Skel s;
     *out = Held{};
@@ -2679,6 +2681,7 @@ bool bodyPatch(uint64_t ped, int bone, const Patch& patch, wound::Vec at, wound:
 }
 #else
 bool recordHook(void (*)(uintptr_t, uintptr_t)) { return false; }
+bool placeNow(uint64_t, float*) { return false; }
 bool held(uint64_t, Held*) { return false; }
 wound::Vec heldAt(const Held&, const char*, bool*) { return {}; }
 wound::Vec heldWay(const Held&, const char*, wound::Vec stand) { return stand; }

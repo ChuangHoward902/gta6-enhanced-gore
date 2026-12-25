@@ -30,7 +30,7 @@ for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 cl /nologo /std:c++17 /O2 /EHsc /MT /LD /utf-8 /W3 /Brepro /experimental:deterministic /pathmap:"%ROOT%"=. /D_CRT_SECURE_NO_WARNINGS /I. /I"%SRC%" /I"%SDK%\inc" /Fobuild\ main.cpp menu.cpp panel.cpp support.cpp ^
   "%SRC%\wounds.cpp" "%SRC%\limbs.cpp" "%SRC%\gibs.cpp" "%SRC%\goreskin.cpp" "%SRC%\objsize.cpp" "%SRC%\places.cpp" "%SRC%\npchealth.cpp" ^
   "%SRC%\bodyshape.cpp" "%SRC%\metaped.cpp" "%SRC%\spawn.cpp" "%SRC%\jobs.cpp" "%SRC%\ttpf.cpp" ^
-  build\EnhancedGore.res /link /Brepro build\ViceHook.lib user32.lib /OUT:build\EnhancedGore.asi
+  build\EnhancedGore.res /link /Brepro build\ViceHook.lib delayimp.lib /DELAYLOAD:ViceHook.dll user32.lib /OUT:build\EnhancedGore.asi
 if errorlevel 1 goto failed
 echo.
 echo Built standalone\build\EnhancedGore.asi

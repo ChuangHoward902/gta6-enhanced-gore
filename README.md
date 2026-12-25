@@ -6,12 +6,6 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 [中文說明在下面](#中文說明)
 
-<p align="center">
-<img src="pictures/gore-1.jpg" alt="On the ground: a body with an open wound, its arm and its head beside it" width="720"><br>
-<img src="pictures/gore-2.jpg" alt="A head that was shot off, and a body with only the bones of its arms left" width="358">
-<img src="pictures/gore-3.jpg" alt="An open belly with the organs inside, and an arm down to the bone" width="358">
-</p>
-
 ## Download
 
 **[EnhancedGore-1.3.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.0/EnhancedGore-1.3.0.zip)** (443 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).

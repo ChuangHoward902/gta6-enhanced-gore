@@ -2,13 +2,13 @@
 
 A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they are hit, open at the belly with the organs inside, lose any limb, and leave limbs and flesh on the ground.
 
-**New since 1.3: one small file with a menu of its own.** `EnhancedGore.asi` needs nothing but the original ViceHook and replaces no other mod. It works on LARP and LarpMoreBetter, too.
+**New since 1.3: one small file with a menu of its own.** `EnhancedGore.asi` needs nothing but the original ViceHook or VISE and replaces no other mod. It works on LARP and LarpMoreBetter, too.
 
 [中文說明在下面](#中文說明)
 
 ## Download
 
-**[EnhancedGore-1.4.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.0/EnhancedGore-1.4.0.zip)** (457 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.4.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.1/EnhancedGore-1.4.1.zip)** (457 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -16,7 +16,7 @@ The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bod
 
 1. Your own copy of the game, Xbox build 1.0.2.1. It is not here, and neither is any file from it.
 2. A launcher that already runs the game: see the table below.
-3. [ViceHook](https://github.com/0x000NULL/vicehook), the original one. [Kerosene](https://github.com/ACDevkit/Kerosene) brings it along.
+3. [ViceHook](https://github.com/0x000NULL/vicehook), the original one. [Kerosene](https://github.com/ACDevkit/Kerosene) brings it along. Or [VISE](https://github.com/letilav0/VISE).
 
 That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but work beside it.
 
@@ -25,6 +25,7 @@ That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but
 | vodka-rdna 1.4.2 | Tested, works |
 | LARP 1.3.1 for AMD | Tested, works |
 | LarpMoreBetter 0.8.1 | Tested, works |
+| VISE instead of ViceHook | Tested on LarpMoreBetter with a build of its source from December 25, 2026, works |
 | VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
 | ReVIctory | Not confirmed. The only version I have crashes on my card even without mods. Its shader translator accepts all of the mod's changes |
 
@@ -33,7 +34,7 @@ Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.
 ## Installation
 
 1. Close the game.
-2. Put `EnhancedGore.asi` into the `mods` folder where `ViceHook.dll` is.
+2. Put `EnhancedGore.asi` into the `mods` folder where `ViceHook.dll` is. With VISE, put it into the `plugins` folder beside `vise_core.dll` instead.
 3. Start the game.
 
 **To check that it works:** press **Delete** in the game. "People With Wounds" should show `0 / 40`.
@@ -104,6 +105,12 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 
 ## Changes
 
+**1.4.1**
+
+- Works on VISE as well, tested on LarpMoreBetter. There the file goes into the `plugins` folder
+- On VISE, the sound of limbs coming off can be switched off, and the mod now handles limbs the game takes off by itself, too
+- Nothing changes with the original ViceHook
+
 **1.4.0**
 
 - Vehicles take arms and legs off whoever they hit at 60 km/h or more. The speed can be changed, and there is a switch
@@ -170,11 +177,11 @@ Please report problems here, not to those projects. Not affiliated with Rockstar
 
 GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去，肚子會打開並看得到內臟，四肢和頭都能打斷，斷肢和肉塊會留在地上。
 
-**1.3 開始：只剩一個小檔案，而且有自己的選單。** `EnhancedGore.asi` 只需要原版 ViceHook，不用換掉任何別的模組，LARP 和 LarpMoreBetter 也能用了。
+**1.3 開始：只剩一個小檔案，而且有自己的選單。** `EnhancedGore.asi` 只需要原版 ViceHook 或 VISE，不用換掉任何別的模組，LARP 和 LarpMoreBetter 也能用了。
 
 ## 下載
 
-**[EnhancedGore-1.4.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.0/EnhancedGore-1.4.0.zip)**（457 KB）：外掛、簡短說明和授權條款。
+**[EnhancedGore-1.4.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.1/EnhancedGore-1.4.1.zip)**（457 KB）：外掛、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -182,7 +189,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 1. 自己的遊戲，Xbox 版 1.0.2.1。這裡不提供任何遊戲檔案。
 2. 已經能跑遊戲的啟動器，看下面的表。
-3. [ViceHook](https://github.com/0x000NULL/vicehook)，原版就好。[Kerosene](https://github.com/ACDevkit/Kerosene) 會附。
+3. [ViceHook](https://github.com/0x000NULL/vicehook)，原版就好。[Kerosene](https://github.com/ACDevkit/Kerosene) 會附。用 [VISE](https://github.com/letilav0/VISE) 也可以。
 
 這樣就夠了，模組有自己的選單。Kerosene 和 ViceMenu 不是必要的，但一起裝也沒問題。
 
@@ -191,6 +198,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 | vodka-rdna 1.4.2 | 測過，可以用 |
 | LARP 1.3.1（AMD 版） | 測過，可以用 |
 | LarpMoreBetter 0.8.1 | 測過，可以用 |
+| 用 VISE 代替 ViceHook | 在 LarpMoreBetter 上用 2026 年 12 月 25 日的原始碼編譯測過，可以用 |
 | VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
 | ReVIctory | 不確定。我手上唯一的版本不裝模組也會在我的顯示卡上當掉。它的著色器翻譯器接受模組的所有修改 |
 
@@ -199,7 +207,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 ## 安裝
 
 1. 關掉遊戲。
-2. 把 `EnhancedGore.asi` 放進 `mods` 資料夾，就是 `ViceHook.dll` 在的那個。
+2. 把 `EnhancedGore.asi` 放進 `mods` 資料夾，就是 `ViceHook.dll` 在的那個。用 VISE 的話，改放進 `vise_core.dll` 旁邊的 `plugins` 資料夾。
 3. 開遊戲。
 
 **確認有沒有成功：** 在遊戲裡按 **Delete**，「People With Wounds」要顯示 `0 / 40`。
@@ -250,6 +258,12 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.4.1**
+
+- VISE 也可以用了，在 LarpMoreBetter 上測過。檔案要放進 `plugins` 資料夾
+- 在 VISE 上也能關掉斷肢的聲音，遊戲自己弄斷的手腳也會由模組處理
+- 用原版 ViceHook 的人沒有任何改變
 
 **1.4.0**
 

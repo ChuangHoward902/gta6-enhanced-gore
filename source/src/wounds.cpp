@@ -934,7 +934,7 @@ bool wounded(Person& x, const bodyshape::BodyPlace& at, Gun gun, bool spared, do
 }
 
 // ---- what comes off --------------------------------------------------------------------------------
-constexpr uint8_t kTakeBytes[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0xE8, 0x02};
+constexpr uint8_t kTakeBytes[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0xE8, 0x02, 0x00, 0x00};
 constexpr uint8_t kMayBytes[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0xE8};
 constexpr uint32_t kMay = 0x033A9680;  // whether the game lets anything be taken off somebody
 constexpr uint32_t kTake = 0x033A8E00, kRequest = 0x01BFC6F0, kGibs = 0x0AB56D88, kPedPool = 0x0ABB6918;
@@ -988,6 +988,38 @@ bool askedFor(uint8_t* r) {
     return kept;
 }
 int takeDetour(uintptr_t manager, void* request) { return askedFor(static_cast<uint8_t*>(request)) ? 1 : g_take(manager, request); }
+// The same without ViceHook: VISE's ViceHook.dll has a hookInstall that never does it. `bytes` are the function's first, whole instructions that can run anywhere.
+// They run in a page of our own, which then jumps on behind them. The page stays when we go: a thread of the game may still be in it.
+struct Front { uintptr_t at; const uint8_t* bytes; int n; };
+std::vector<Front> g_fronts;
+void jumpTo(uint8_t* at, uint64_t to) {  // jmp [rip+0]
+    const uint8_t jmp[6] = {0xFF, 0x25};
+    memcpy(at, jmp, sizeof jmp), memcpy(at + sizeof jmp, &to, sizeof to);
+}
+bool inFrontOurselves(uint32_t of, void* ours, void** was, const uint8_t* bytes, int n) {
+    uint8_t is[32] = {}, now[32];
+    const uintptr_t at = g_base + of;
+    if (n < 14 || n > int(sizeof is) || !peek(at, is, size_t(n)) || memcmp(is, bytes, size_t(n))) return false;
+    auto* page = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    DWORD old = 0;
+    if (!page) return false;
+    memcpy(page, bytes, size_t(n));
+    jumpTo(page + n, at + uintptr_t(n));
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &old)) return false;
+    FlushInstructionCache(GetCurrentProcess(), page, 0x1000);
+    *was = page;
+    memset(now, 0x90, sizeof now);
+    jumpTo(now, reinterpret_cast<uint64_t>(ours));
+    if (!bodyshape::writeCode(at, now, size_t(n))) return *was = nullptr, false;
+    g_fronts.push_back({at, bytes, n});
+    return true;
+}
+void frontsAway() {  // the game's own bytes back
+    if (g_fronts.empty()) return;
+    for (const Front& f : g_fronts) bodyshape::writeCode(f.at, f.bytes, size_t(f.n));
+    g_fronts.clear();
+    Sleep(50);  // whoever was in ours is through
+}
 // A function of the game's with ours in front of it (ViceHook puts the game's bytes back when Kerosene goes). `was`: the way to the game's own, there before the first
 // call can come, from whatever thread.
 bool inFront(uint32_t of, void* ours, void** was, const uint8_t* bytes, int n) {
@@ -995,7 +1027,8 @@ bool inFront(uint32_t of, void* ours, void** was, const uint8_t* bytes, int n) {
     const Install install = reinterpret_cast<Install>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "hookInstall")));
     HMODULE me = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&takeDetour), &me);
-    return install && me && install(me, reinterpret_cast<void*>(g_base + of), ours, was, bytes, n) > 0 && *was;
+    if (install && me && install(me, reinterpret_cast<void*>(g_base + of), ours, was, bytes, n) > 0 && *was) return true;
+    return inFrontOurselves(of, ours, was, bytes, n);
 }
 void askFirst() {
     static bool tried = false;
@@ -1739,6 +1772,7 @@ void tick(double now) {
 
 void shutdown() {
 #if defined(_WIN32) && defined(_MSC_VER)
+    frontsAway();
     if (g_people.empty()) return;
     for (Person& x : g_people) unmark(x);
     g_people.clear();

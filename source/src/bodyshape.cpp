@@ -2931,4 +2931,9 @@ void resetAll() {
     g_saveAt = util::now();
 }
 
+bool writeCode(uintptr_t at, const uint8_t* bytes, size_t n) {
+    int r = -2;
+    for (int tries = 0; tries < 20 && r == -2; ++tries) r = patchCode(at, bytes, n, n);
+    return r >= 0;
+}
 }  // namespace bodyshape

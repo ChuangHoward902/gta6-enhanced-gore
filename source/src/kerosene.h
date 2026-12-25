@@ -1086,6 +1086,8 @@ void noneOfIt(uint64_t copy);                    // nothing of the copy is drawn
 void allOfIt(uint64_t copy);                     // the copy is a whole person again (or gone)
 void limbPose(uintptr_t ped);                    // the game's threads: called when somebody's record is brought up to date
 bool sizeOf(uint64_t ped, float size);           // how big somebody is; the game puts its own back, so it is held
+// Writes over n bytes of the game's code while its threads are held, unless one of them is just in there (then it's tried again). False: left as it was.
+bool writeCode(uintptr_t at, const uint8_t* bytes, size_t n);
 }  // namespace bodyshape
 // Enhanced Gore on any layer (goreskin.cpp): the game's programs that shape people, with our instructions in them, and each
 // person's wounds in a corner of their own record that nothing else reads.

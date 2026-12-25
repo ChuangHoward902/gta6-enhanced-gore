@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // places.cpp: room for more objects than the game has places for (Enhanced Gore: flesh on the ground, what's inside people, bones).
 //
 // The game lists every object a script has made, in 400 places, some 20 to 60 of them its own. When there's none left it stops itself (exe+0xCB5A5B).

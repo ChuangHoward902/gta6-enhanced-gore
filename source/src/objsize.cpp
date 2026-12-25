@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // objsize.cpp: an object drawn at another size (Enhanced Gore: a steak is too big for a skull).
 //
 // The game has no native for it, but it draws an object with its matrix as it is: axes half as long, half the size.

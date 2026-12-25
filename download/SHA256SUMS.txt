@@ -1,3 +1,2 @@
-2d87249f75493de53dfd0dbc4ca0e94440fb66555d682c3663eaa1e230b91eff  EnhancedGore-1.2.zip
-1f276ea313ef3b6e96d14b00daae979e4c485c4c2e0bcd059275b191e4605aeb  mods/Kerosene.asi (inside EnhancedGore-1.2.zip)
-7e0e5137ba8c55a69c8c3a095f3170ae5ea119cffb293fb7609f1e87a7fdc221  mods/ViceHook.dll (inside EnhancedGore-1.2.zip)
+13490d832ff6358c1e2834bf86e83f887c02d47ccade4e2248da099f245d5c59  EnhancedGore-1.3.0.zip
+d82fd6f594bda918f77481bfc942af2fcfd2f749fbcd39f1382fe7c9a80cb496  mods/EnhancedGore.asi (in the zip)

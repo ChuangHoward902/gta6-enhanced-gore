@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // Kerosene - Enhanced Gore: the game's programs that shape people's bodies, and the instructions they get to let a body give way
 // (goreskin.cpp). Made by a script; every word here is ours but the few at each place that must be there before anything is
 // changed. A program is known by its container's size and digest. Game build 1.0.2.1.

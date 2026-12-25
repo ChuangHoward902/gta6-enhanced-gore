@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // Kerosene - Enhanced Gore: limbs that stay (Sandbox > Enhanced Gore > Limbs Stay). What a gun takes off somebody flies off and lies there.
 //
 // By itself the game only hides what comes off: it notes the bones of that part, puts a stump on and lets blood fly (0x033A8E00). Nothing falls. So
@@ -743,11 +745,15 @@ void stock(bool woman) {  // worker fiber
     bodyshape::noneOfIt(metaped::pedObject(p));  // whatever happens, a whole person is never seen there
     ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
     ENTITY::SET_ENTITY_COLLISION(p, FALSE, FALSE, FALSE);
-    ENTITY::SET_ENTITY_INVINCIBLE(p, TRUE);
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
     PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, TRUE);
     PED::SET_PED_CAN_RAGDOLL(p, FALSE);
     TASK::TASK_STAND_STILL(p, -1);
+    // Who lives blinks, looks about and may greet you: a head on the ground did (gta6-mods.fr, 2026-12-25). So it's dead from the start, face and all; how it lies
+    // doesn't matter, as a limb is held the way its owner held it.
+    AUDIO::STOP_PED_SPEAKING(p, TRUE);
+    ENTITY::SET_ENTITY_HEALTH(p, 0, Entity{}, FALSE, FALSE);
+    ENTITY::SET_ENTITY_INVINCIBLE(p, TRUE);
     Spare s{p, metaped::pedObject(p), woman, {}};
     // What sticks out at the cut. What draws an object may be there a frame or two after it. Without them it does without.
     const uint64_t mesh = util::modelKey(gibs::kObject);

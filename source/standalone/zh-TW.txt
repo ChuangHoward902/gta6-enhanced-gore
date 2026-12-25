@@ -1,0 +1,143 @@
+Enhanced Gore
+血腥增強
+
+Where a bullet hits somebody's torso, the body gives way, deeper with every hit. Strong guns open it.
+子彈打到軀幹的地方會凹陷，每中一槍就更深。威力強的槍會把身體打開。
+
+Opened By
+什麼槍能打開
+
+Strong Guns
+只有強力槍
+
+Every Gun
+所有的槍
+
+Strong guns are shotguns, rifles, machine guns, sniper rifles and revolvers. Pistols and SMGs only make a wound deeper.
+強力槍指霰彈槍、步槍、機槍、狙擊槍和左輪。手槍和衝鋒槍只會讓傷口變深。
+
+Opens After
+幾槍打開
+
+Hits before a wound opens. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half. A strong gun's hit that kills opens it anyway.
+傷口打開前要中幾槍。步槍一發算一槍多，狙擊槍算四槍，霰彈槍每顆彈丸算半槍。強力槍的致命一擊一定會打開。
+
+Any Limb Comes Off
+四肢都能打斷
+
+A strong gun takes off the head, arm or leg it hits, any gun a hand or a foot, as many as you like. Without this the game does it its own way.
+強力槍會打斷它擊中的頭、手臂或腿；手掌和腳掌任何槍都能打斷，數量不限。關閉後由遊戲自己決定。
+
+Limbs Come Off After
+幾槍打斷
+
+Hits before an arm or a leg comes off; a hand, a foot or the neck takes half as many. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half.
+手臂或腿要中幾槍才會斷；手掌、腳掌和脖子只要一半。步槍一發算一槍多，狙擊槍算四槍，霰彈槍每顆彈丸算半槍。
+
+A Lost Leg Kills
+斷腿就會死
+
+Whoever loses a leg or a foot dies of it at once. Without this they fall and never get up again, but they live.
+失去腿或腳掌的人會立刻死亡。關閉後他們會倒地、再也站不起來，但還活著。
+
+Limbs Stay
+斷肢留在地上
+
+An arm, a leg, a hand or a foot that a gun takes off flies away and lies there, in its sleeve or its shoe, as long as flesh stays. Shot through the neck, the whole head falls. Without this they're just gone.
+被槍打斷的手臂、腿、手掌或腳掌會飛出去並留在地上，還穿著袖子或鞋子，和肉塊留得一樣久。射中脖子時整顆頭會掉下來。關閉後斷肢會直接消失。
+
+Limbs at Once
+斷肢數量上限
+
+How many may lie about. Each is one more person for the game to draw; the oldest goes for a new one.
+地上最多可以有幾個斷肢。每一個都等於遊戲多畫一個人；超過時最舊的會消失。
+
+Limbs Fly
+斷肢飛多遠
+
+About how far an arm flies before it lies there. A hand goes further, a leg or a head not so far.
+手臂大約會飛多遠才落地。手掌飛得更遠，腿和頭比較近。
+
+Down to the Bone
+打到只剩骨頭
+
+How often a gun shoots the flesh off an arm or a leg instead: the hand or the foot is gone, nothing falls, and the bare bone stays on the body. 0: never.
+手臂或腿改成被打到只剩骨頭的機率：手掌或腳掌會消失、不會掉東西，骨頭留在身上。0：永遠不會。
+
+Story Characters
+劇情角色
+
+The story's characters get wounds and lose limbs too. While they live, only your shots and your bodyguards' open a wound or take a limb, and a minute after the last hit they're whole again.
+劇情角色也會有傷口、也會斷肢。他們活著時，只有你和你的保鑣開的槍能打開傷口或打斷四肢；最後一次中槍一分鐘後會恢復原狀。
+
+Blades Open the Belly
+刀子能剖開肚子
+
+A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. The second stab opens it, or the one that kills. Thrown ones count as well.
+刀、切肉刀或開山刀也會造成傷口，不管刺哪裡都開在肚子上。第二刀或致命的那一刀會打開。用丟的也算。
+
+Blasts Tear Them Open
+爆炸會炸開肚子
+
+A grenade or any other explosion tears open the belly of whoever it catches, and their insides fly out.
+手榴彈或其他爆炸會炸開被波及的人的肚子，內臟會飛出來。
+
+What's Inside
+傷口裡面有什麼
+
+Everything
+全部
+
+Brain
+腦
+
+Nothing
+沒有東西
+
+What fills an open wound: brain, kidneys, muscle and guts, only the brain, or nothing.
+打開的傷口裡要放什麼：腦、腎臟、肌肉和腸子，只有腦，或什麼都沒有。
+
+Flesh Flies
+肉塊噴飛
+
+Flesh and blood fly out where a bullet hits, more of it when a wound opens.
+子彈打中的地方會噴出血肉，傷口打開時噴得更多。
+
+Flesh Sounds
+肉的聲音
+
+The crack and the wet sound when a part comes off somebody. Without this it's silent.
+身體部位斷掉時的骨裂聲和濕潤聲。關閉後沒有聲音。
+
+Flesh Stays
+肉塊留多久
+
+How long flesh lies on the ground. 0: only what the game throws about, gone after 3 seconds.
+肉塊在地上留多久。0：只有遊戲自己噴的，3 秒後消失。
+
+Flesh at Once
+肉塊數量上限
+
+How many pieces of flesh may lie on the ground at once, everybody's together. The oldest goes for a new one. Hundreds of them in view cost frames.
+地上最多可以有幾塊肉（所有人加起來）。超過時最舊的會消失。畫面裡有幾百塊時會掉幀。
+
+People With Wounds
+有傷口的人數
+
+How many people have wounds now. The one hit longest ago heals when there are more.
+現在有幾個人有傷口。超過上限時，最久沒中槍的人會恢復。
+
+Clear Wounds
+清除傷口
+
+Everybody's wounds are gone.
+所有人的傷口都會消失。
+
+NPC Health
+路人血量
+
+Normal
+正常
+
+What it takes to bring people down: that many times their own health, for everybody within 80 m, the ones you spawn too. Most have 150 and a stab costs 45. No single stab or blow floors them any more either. Never you, your guards or your partner.
+打倒一個人需要多少傷害：80 公尺內每個人（包括你生成的）的血量變成這麼多倍。多數人有 150，刺一刀扣 45。也不會再被一刀或一拳直接打倒。不影響你、你的保鑣和搭檔。

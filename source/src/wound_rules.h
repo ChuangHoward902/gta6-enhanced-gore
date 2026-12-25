@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // Enhanced Gore' rules (wounds.cpp): how hits add up to hollows in someone's body, and the table the renderer reads them
 // from. No game here: tests/sim/wound_rules_test.cpp runs all of it.
 //

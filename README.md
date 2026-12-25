@@ -2,47 +2,56 @@
 
 A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they are hit, open at the belly with the organs inside, lose any limb, and leave limbs and flesh on the ground.
 
-**New in 1.2: what you shoot off stays.** Arms, legs, hands, feet and whole heads fly the way the bullet went and lie there, in their own clothes. Copy one folder and start the game.
+**New in 1.3: one small file with a menu of its own.** `EnhancedGore.asi` needs nothing but the original ViceHook and replaces no other mod. It works on LARP, too.
 
 [中文說明在下面](#中文說明)
 
+<p align="center">
+<img src="pictures/gore-1.jpg" alt="On the ground: a body with an open wound, its arm and its head beside it" width="720"><br>
+<img src="pictures/gore-2.jpg" alt="A head that was shot off, and a body with only the bones of its arms left" width="358">
+<img src="pictures/gore-3.jpg" alt="An open belly with the organs inside, and an arm down to the bone" width="358">
+</p>
+
 ## Download
 
-**[EnhancedGore-1.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.2/EnhancedGore-1.2.zip)** (8.9 MB): the `mods` folder with a modified Kerosene menu, which has Enhanced Gore in it, and ViceHook. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.3.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.0/EnhancedGore-1.3.0.zip)** (443 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/).
 
 ## What you need first
 
 1. Your own copy of the game, Xbox build 1.0.2.1. It is not here, and neither is any file from it.
-2. An AMD Radeon card with hardware ray tracing (RX 6000 series or newer). Only tested on an RX 9070 XT.
-3. vodka-rdna 1.4.2, installed and already running the game.
+2. A launcher that already runs the game: see the table below.
+3. [ViceHook](https://github.com/0x000NULL/vicehook), the original one. [Kerosene](https://github.com/ACDevkit/Kerosene) brings it along.
 
-ViceHook and Kerosene are in the download.
+That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but work beside it.
+
+| Launcher | |
+|---|---|
+| vodka-rdna 1.4.2 | Tested, works |
+| LARP 1.3.1 for AMD | Tested, works |
+| LarpMoreBetter, VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
+| ReVIctory | Not confirmed. The only version I have crashes on my card even without mods. Its shader translator accepts all of the mod's changes |
+
+Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.0, on one PC: Radeon RX 9070 XT, Ryzen 7 7800X3D, 64 GB DDR5-6000. Nothing in it is made for AMD only, but NVIDIA and Intel cards have not been tried.
 
 ## Installation
 
 1. Close the game.
-2. Copy the `mods` folder from the zip into your vodka-rdna folder. Overwrite the files if asked.
+2. Put `EnhancedGore.asi` into the `mods` folder where `ViceHook.dll` is.
 3. Start the game.
-4. Press **F4** (controller: RB + D-pad Left) and open **Sandbox → Enhanced Gore**. "People With Wounds" should show `0 / 40`. If it says "Restart the game: bodies open then", close the game and start it again.
 
-**Coming from version 1.1?** Copy the new `mods` folder over the old one. Your settings stay.
+**To check that it works:** press **Delete** in the game. "People With Wounds" should show `0 / 40`.
 
-**Coming from version 1.0?** Delete the modified `vodka.exe` first and rename `vodka-original.exe` back to `vodka.exe`.
+**The menu:** **Delete** (controller: RB + D-pad Down) opens and closes it, the arrow keys choose and change, Enter selects. You can walk and shoot while it is open. Another key and another language can be chosen at its end, under "This Menu".
 
-Already using Kerosene? Your settings stay. Do not run Kerosene's own updater, or it replaces this build with the original.
+**Other places for the same settings:** Kerosene under **F4** (controller: RB + D-pad Left) **→ Addons → Enhanced Gore**, ViceMenu under **Plugins → Enhanced Gore**, and `mods\EnhancedGore.ini`, which is written at the first start. Changes count at once, also those in the file.
 
-To remove the mod, delete `Kerosene.asi` and the `Kerosene` folder from `mods`, and `ViceHook.dll` too if no other mod uses it.
+<p align="center"><img src="pictures/menu.jpg" alt="Enhanced Gore's own menu in the game" width="720"></p>
 
-## Current limitations
+**Coming from version 1.0, 1.1 or 1.2?** Those came with a changed Kerosene and a changed ViceHook, which are not needed any more. Close the game, install the original Kerosene over them (it brings the original ViceHook along), then add `EnhancedGore.asi`. Your gore settings are taken over at the first start. If the old Kerosene stays, the gore inside it goes on running and the new file does nothing.
 
-- **Tested with vodka-rdna 1.4.2 only.** The mod changes 21 of the game's own programs, the ones that shape bodies, while the game starts. That does not depend on one version of the launcher, so others may work as well, but they have not been tried yet.
-- **VODKA and ReVIctory have to be tested first.** Compatibility with both is planned.
-- **AMD Radeon cards**, because vodka-rdna is made for them.
-- **Only the Xbox 1.0.2.1 build of the game**, because the mod uses places in the game's code that differ in every build.
-- **It has to be there when the game starts.** Those programs are made only once, at the start.
-- **Only tested on one PC:** Radeon RX 9070 XT, Ryzen 7 7800X3D, 64 GB DDR5-6000.
+To remove the mod, delete `EnhancedGore.asi` and `EnhancedGore.ini` from `mods`.
 
 ## What it does
 
@@ -55,9 +64,8 @@ To remove the mod, delete `Kerosene.asi` and the `Kerosene` folder from `mods`, 
 - **A lost leg** doesn't kill: they fall and never get up again, but live, writhe and cry out. A switch makes it deadly.
 - **Blades and explosives:** the second stab opens the belly, and so do grenades and other blasts.
 - **Flesh** flies out and stays on the ground for two minutes by default, or up to ten.
-- **Settings:** choose in the menu which weapons open wounds, how many hits a wound and a limb take, what is inside, how much flesh (up to 1,000 pieces) and how many limbs lie around, how far limbs fly, and how often only the bone is left.
-
-This build of Kerosene also has **NPC Health** (2 to 20 times), bodyguards that react faster and can be told to attack everyone, and **Often Spawned**, a menu entry for the characters you spawn most.
+- **NPC Health:** people around you can have 2 to 20 times their health.
+- **A menu** for all of it, in ten languages.
 
 ## Who and what is left out
 
@@ -66,7 +74,7 @@ This build of Kerosene also has **NPC Health** (2 to 20 times), bodyguards that 
 - People who are shot hold their belly or fall on it, so the wound is not always visible.
 - Story characters heal one minute after the last hit while they are alive, so the story can go on.
 - Up to 40 people can have wounds at the same time.
-- With many open bodies about, less flesh stays on the ground. The game stops itself when it has too many objects.
+- 160 pieces of flesh can lie around by default, 1,000 at the most. The game stops itself when it has too many objects, so the plugin gives its lists more room while it starts. On some PCs the game is faster than ViceHook, and then about 250 is the most for that run.
 - Eight limbs can lie around by default, 24 at the most: each is one more person for the game to draw.
 - Of people in vehicles, and when an explosion takes off more at once than the mod has ready, only the bone is left.
 - The limb of somebody you didn't aim at comes off about a tenth of a second after the hit.
@@ -77,19 +85,36 @@ This build of Kerosene also has **NPC Health** (2 to 20 times), bodyguards that 
 
 ## How it works
 
-- **The wounds.** The plugin, inside the modified Kerosene, sees who is shot, stabbed or caught in a blast. It keeps a table of the hollows in people's bodies, puts the organs into the open ones, throws flesh about, and takes limbs off with the game's own routine.
-- **The limbs.** That routine only hides what comes off. So while you aim at somebody, an unseen stand-in puts on their look; in the frame of the hit it takes the place of their arm, leg or head, and nothing else of it is ever drawn. See [limbs.cpp](source/kerosene/limbs.cpp).
-- **The bodies.** 21 compute programs of the game shape people, for the picture and for its ray tracing. While the game starts and hands them over, the plugin adds a few instructions to each, which move the points of a body that lie in a hollow. Those instructions are ours: see [goreskin.cpp](source/kerosene/goreskin.cpp) and [gore_programs.h](source/kerosene/gore_programs.h). Where somebody's hollows are is written into fields of that person's record that none of the game's programs read.
+- **The wounds.** The plugin sees who is shot, stabbed or caught in a blast. It keeps a table of the hollows in people's bodies, puts the organs into the open ones, throws flesh about, and takes limbs off with the game's own routine.
+- **The limbs.** That routine only hides what comes off. So while you aim at somebody, an unseen stand-in puts on their look; in the frame of the hit it takes the place of their arm, leg or head, and nothing else of it is ever drawn. See [limbs.cpp](source/src/limbs.cpp).
+- **The bodies.** 21 compute programs of the game shape people, for the picture and for its ray tracing. The plugin adds a few instructions to each, which move the points of a body that lie in a hollow. Those instructions are ours: see [goreskin.cpp](source/src/goreskin.cpp) and [gore_programs.h](source/src/gore_programs.h). Where somebody's hollows are is written into a corner of their own record that no other program reads.
+- **Not in a hurry.** The game makes those programs in its first two seconds, and ViceHook loads plugins after three. When the plugin comes too late, it has the game make the 21 once more. That takes 17 ms in all, spread over 21 frames.
 - No file of the game is changed on disk, and none is in here. The way to reach those programs is the one that [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) found.
 
 ## Source
 
+Everything the plugin is made of is in [source](source). To build it, install Visual Studio 2022 or newer with "Desktop development with C++" and double-click `source\standalone\build.bat`. The same source always gives the same file, byte for byte.
+
 | Folder | What is in it |
 |---|---|
-| [source/kerosene](source/kerosene) | Our own files, and the patch with all changes against Kerosene 0.14.1-alpha (commit `94fc572`) |
-| [source/vicehook](source/vicehook) | Four fixes to ViceHook 0.27.0 |
+| [source/standalone](source/standalone) | The plugin's start, its menu, its settings file, its pages in other menus, and the small parts of Kerosene it needs |
+| [source/src](source/src) | The gore itself, and the files of Kerosene it stands on |
+| [source/sdk/vicehook](source/sdk/vicehook) | ViceHook's headers |
+
+The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.com/ChuangHoward902/gta6-enhanced-gore/tree/v1.2).
 
 ## Changes
+
+**1.3**
+
+- One plugin file: Kerosene and ViceHook stay as their authors made them
+- A menu of its own: press Delete. No other menu mod is needed
+- Works on LARP, too
+- It no longer matters how late the plugin is loaded: "Restart the game: bodies open then" is gone
+- Heads on the ground no longer blink, look around or talk
+- The settings are also in Kerosene, in ViceMenu and in a file, whichever you have
+- Texts in Traditional Chinese
+- A new licence: free to use, share and change, but not to sell
 
 **1.2**
 
@@ -99,7 +124,7 @@ This build of Kerosene also has **NPC Health** (2 to 20 times), bodyguards that 
 - Shots through the neck make the whole head fall
 - Now and then only the bare bone is left on the body
 - Whoever loses a leg or a foot goes down for good, but stays alive
-- Up to 1,000 pieces of flesh on the ground instead of 240: the plugin gives the game's own lists of objects more room while it starts ([places.cpp](source/kerosene/places.cpp))
+- Up to 1,000 pieces of flesh on the ground instead of 240: the plugin gives the game's own lists of objects more room while it starts ([places.cpp](source/src/places.cpp))
 - The wet sound when something comes off is left out, unless you switch it on
 - Flesh no longer hangs in the air beside lamp posts and machines
 - New settings: Limbs Come Off After, Limbs Stay, Limbs at Once, Limbs Fly, Down to the Bone, A Lost Leg Kills, Flesh Sounds
@@ -119,13 +144,14 @@ This build of Kerosene also has **NPC Health** (2 to 20 times), bodyguards that 
 
 ## Credits and licences
 
-- [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and the Kerosene contributors, MIT
+- [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and the Kerosene contributors, MIT. The plugin is built from parts of it, with the translations of its contributors
 - [ViceHook](https://github.com/0x000NULL/vicehook) by Ethan Aldrich, MIT
 - [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) by outcome, MIT, whose method of reaching the game's shader programs this mod follows
 - Leonida Continued by Project Leonida, for its notes on how the game's character models are built
-- vodka-rdna by VGLALALA, based on VODKA by skuza, runs the game. It is needed, but not included.
 
-The changes to each project are under that project's licence. The full texts are in [licences](licences). This is an unofficial modification: please report problems here, not to those projects. Not affiliated with Rockstar Games or Take-Two.
+**Enhanced Gore itself is free to use, share and change, but not to sell.** From version 1.3 on, its own files are under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Earlier versions stay under the MIT licence they came with. What comes from Kerosene and ViceHook stays under MIT, too: [THIRD-PARTY.txt](licences/THIRD-PARTY.txt) says which files those are, and the full texts are in [licences](licences).
+
+Please report problems here, not to those projects. Not affiliated with Rockstar Games or Take-Two.
 
 ---
 
@@ -133,45 +159,48 @@ The changes to each project are under that project's licence. The full texts are
 
 GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去，肚子會打開並看得到內臟，四肢和頭都能打斷，斷肢和肉塊會留在地上。
 
-**1.2 新增：打斷的部位會留下來。** 手臂、腿、手掌、腳掌和整顆頭會順著子彈的方向飛出去，連著衣服掉在地上。複製一個資料夾，開遊戲就好。
+**1.3 新增：只剩一個小檔案，而且有自己的選單。** `EnhancedGore.asi` 只需要原版 ViceHook，不用換掉任何別的模組，LARP 也能用了。
 
 ## 下載
 
-**[EnhancedGore-1.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.2/EnhancedGore-1.2.zip)**（8.9 MB）：`mods` 資料夾，裡面是改過的 Kerosene 菜單（血腥增強就在菜單裡）和 ViceHook。
+**[EnhancedGore-1.3.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.0/EnhancedGore-1.3.0.zip)**（443 KB）：外掛、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。
 
 ## 需要先有
 
 1. 自己的遊戲，Xbox 版 1.0.2.1。這裡不提供任何遊戲檔案。
-2. 有硬體光追的 AMD 顯示卡，RX 6000 系列以上。只在 RX 9070 XT 上測試過。
-3. vodka-rdna 1.4.2，而且已經能正常玩。
+2. 已經能跑遊戲的啟動器，看下面的表。
+3. [ViceHook](https://github.com/0x000NULL/vicehook)，原版就好。[Kerosene](https://github.com/ACDevkit/Kerosene) 會附。
 
-ViceHook 和 Kerosene 已經包在下載檔裡，不用另外裝。
+這樣就夠了，模組有自己的選單。Kerosene 和 ViceMenu 不是必要的，但一起裝也沒問題。
+
+| 啟動器 | |
+|---|---|
+| vodka-rdna 1.4.2 | 測過，可以用 |
+| LARP 1.3.1（AMD 版） | 測過，可以用 |
+| LarpMoreBetter、VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
+| ReVIctory | 不確定。我手上唯一的版本不裝模組也會在我的顯示卡上當掉。它的著色器翻譯器接受模組的所有修改 |
+
+用 ViceHook 0.29.2 和 0.33.0、Kerosene 0.14.5-alpha、ViceMenu 0.33.0 測過，都在同一台電腦：Radeon RX 9070 XT、Ryzen 7 7800X3D、64 GB DDR5-6000。沒有只給 AMD 用的東西，但 NVIDIA 和 Intel 沒有試過。
 
 ## 安裝
 
 1. 關掉遊戲。
-2. 把壓縮檔裡的 `mods` 資料夾複製進 vodka-rdna 資料夾，問到就選覆蓋。
+2. 把 `EnhancedGore.asi` 放進 `mods` 資料夾，就是 `ViceHook.dll` 在的那個。
 3. 開遊戲。
-4. 按 **F4**（手把：RB + 十字鍵左），進 **沙盒 → 血腥增強**。看到「有傷口的人數」是 `0 / 40` 就是裝好了。如果寫著「重開遊戲後身體才會打開」，就再重開一次遊戲。
 
-**從 1.1 升級？** 把新的 `mods` 資料夾直接覆蓋上去就好，設定會保留。
+**確認有沒有成功：** 在遊戲裡按 **Delete**，「People With Wounds」要顯示 `0 / 40`。
 
-**從 1.0 升級？** 先刪掉改過的 `vodka.exe`，把 `vodka-original.exe` 改名回 `vodka.exe`。
+**選單：** **Delete**（手把：RB + 十字鍵下）打開和關閉，上下鍵選，左右鍵調，Enter 確定。開著選單也能走路和開槍。選單一開始是英文，想換成中文或換按鍵，在最下面的「This Menu」裡改。
 
-本來就有裝 Kerosene 的話，設定會保留。不要用 Kerosene 自己的更新功能，不然會換回原版。
+**同樣的設定也在這些地方：** Kerosene 的 **F4**（手把：RB + 十字鍵左）**→ Addons → Enhanced Gore**、ViceMenu 的 **Plugins → Enhanced Gore**，還有 `mods\EnhancedGore.ini`（第一次啟動時會產生）。改完馬上生效，改檔案也一樣。
 
-要移除的話，刪掉 `mods` 裡的 `Kerosene.asi` 和 `Kerosene` 資料夾。沒有其他模組要用 ViceHook 的話，`ViceHook.dll` 也可以刪。
+<p align="center"><img src="pictures/menu-zh.jpg" alt="遊戲裡的 Enhanced Gore 選單" width="720"></p>
 
-## 目前的限制
+**從 1.0、1.1、1.2 升級：** 那些版本附的是改過的 Kerosene 和 ViceHook，現在不需要了。關掉遊戲，把原版 Kerosene 裝上去蓋掉（它會附原版 ViceHook），再放入 `EnhancedGore.asi`。血腥的設定第一次啟動時會自動帶過來。舊的 Kerosene 如果留著，就由它裡面的血腥功能繼續跑，新檔案不做事。
 
-- **只在 vodka-rdna 1.4.2 測試過。** 模組在遊戲啟動時，修改遊戲自己 21 個決定身體形狀的程式。這跟啟動器的版本無關，所以其他版本可能也能用，但還沒試過。
-- **VODKA 和 ReVIctory 還要先測試。** 計畫兩個都相容。
-- **只支援 AMD 顯示卡**，因為 vodka-rdna 就是為 AMD 做的。
-- **只支援遊戲的 Xbox 1.0.2.1 版**，因為模組用到的程式位置每一版都不同。
-- **遊戲啟動時模組就要在。** 那些程式只在啟動時建立一次。
-- **只在一台電腦上測試過：** Radeon RX 9070 XT、Ryzen 7 7800X3D、64 GB DDR5-6000。
+移除：從 `mods` 刪掉 `EnhancedGore.asi` 和 `EnhancedGore.ini`。
 
 ## 功能
 
@@ -184,9 +213,9 @@ ViceHook 和 Kerosene 已經包在下載檔裡，不用另外裝。
 - **斷腿不會死：** 會倒地、再也站不起來，但還活著，會掙扎和喊叫。想要斷腿就死的話有開關。
 - **刀和爆炸：** 第二刀會打開肚子，手榴彈和其他爆炸也會。
 - **肉塊** 會噴出來留在地上，預設兩分鐘，最多十分鐘，最多 1000 塊。
-- **設定：** 哪些武器會開、打開和斷肢各要打幾下、裡面有什麼、肉塊和斷肢多少、斷肢飛多遠、多常只剩骨頭，都可以在菜單裡調。
-
-這個版本的 Kerosene 還多了 **NPC 生命值**（2 到 20 倍）、反應更快而且可以叫去攻擊所有人的保鑣，和 **常用角色** 欄位。
+- **設定：** 哪些武器會開、打開和斷肢各要打幾下、裡面有什麼、肉塊和斷肢多少、斷肢飛多遠、多常只剩骨頭，都可以調。
+- **NPC 生命值：** 附近的人血量可以調成 2 到 20 倍。
+- 設定文字有十種語言，中文是繁體。
 
 ## 模組限制
 
@@ -195,7 +224,7 @@ ViceHook 和 Kerosene 已經包在下載檔裡，不用另外裝。
 - 中彈的人會抱著肚子或趴倒，所以傷口不一定看得到。
 - 劇情角色活著的時候，最後一次中彈一分鐘後會復原，劇情才能繼續。
 - 同時最多 40 個人有傷口。
-- 地上的肉塊預設 160 塊，最多 1000 塊。畫面裡有幾百塊時會少幾張 fps。
+- 地上的肉塊預設 160 塊，最多 1000 塊。畫面裡有幾百塊時會少幾張 fps。有些電腦遊戲跑得比 ViceHook 快，那一次最多大約 250 塊。
 - 地上的斷肢預設 8 個，最多 24 個，每個都等於讓遊戲多畫一個人。
 - 人在車裡，或爆炸一次炸斷太多時，只會剩骨頭，不會有斷肢掉出來。
 - 沒瞄準就打到的人，斷肢大約會晚 0.1 秒。
@@ -205,6 +234,17 @@ ViceHook 和 Kerosene 已經包在下載檔裡，不用另外裝。
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.3**
+
+- 只有一個外掛檔案，Kerosene 和 ViceHook 都維持原版
+- 有自己的選單，按 Delete 打開，不需要別的選單模組
+- LARP 可以用了
+- 外掛多晚載入都沒關係，不會再叫你重開遊戲
+- 地上的頭不會再眨眼、張望或講話
+- 設定在 Kerosene、ViceMenu 和檔案裡也能改
+- 加了繁體中文
+- 新的授權：可以免費使用、分享和修改，但不能拿去賣
 
 **1.2**
 
@@ -236,5 +276,9 @@ ViceHook 和 Kerosene 已經包在下載檔裡，不用另外裝。
 
 If you enjoy this mod, you can support me here / 喜歡這個模組的話，可以請我喝杯咖啡：  
 [☕ Ko-fi](https://ko-fi.com/howardtw)
+
+## 授權
+
+**Enhanced Gore 可以免費使用、分享和修改，但不能拿去賣。** 從 1.3 開始，它自己的檔案使用 [PolyForm Noncommercial License 1.0.0](LICENSE.md)。之前的版本維持當時的 MIT 授權。來自 Kerosene 和 ViceHook 的部分也維持 MIT，清單在 [THIRD-PARTY.txt](licences/THIRD-PARTY.txt)，完整條文在 [licences](licences)。
 
 <p align="center"><img src="pictures/cat.jpg" alt="A tortoiseshell cat sitting on a blue blanket, wide-eyed" width="360"></p>

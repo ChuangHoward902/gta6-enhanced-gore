@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // gibs.cpp: the pieces of a body the game's own effects throw about (brain, muscle, bones), as objects that stay (Deep
 // Wounds puts them in a wound).
 //

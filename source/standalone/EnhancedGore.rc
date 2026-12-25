@@ -1,0 +1,33 @@
+// The version info Windows shows for EnhancedGore.asi (Properties > Details).
+#include <winver.h>
+#include "gore_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION     GORE_VERSION_MAJOR, GORE_VERSION_MINOR, GORE_VERSION_PATCH, 0
+ PRODUCTVERSION  GORE_VERSION_MAJOR, GORE_VERSION_MINOR, GORE_VERSION_PATCH, 0
+ FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+ FILEFLAGS       0x0L
+ FILEOS          VOS_NT_WINDOWS32
+ FILETYPE        VFT_DLL
+ FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "ChuangHoward902"
+            VALUE "FileDescription",  "Enhanced Gore, a plugin for ViceHook"
+            VALUE "FileVersion",      GORE_VERSION_STRING
+            VALUE "InternalName",     "EnhancedGore"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 ChuangHoward902. Free, not for sale: PolyForm Noncommercial 1.0.0. Parts of Kerosene (c) ACDevkit and its contributors: MIT."
+            VALUE "OriginalFilename", "EnhancedGore.asi"
+            VALUE "ProductName",      "Enhanced Gore"
+            VALUE "ProductVersion",   GORE_VERSION_STRING
+            VALUE "Comments",         "Open source: https://github.com/ChuangHoward902/gta6-enhanced-gore"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

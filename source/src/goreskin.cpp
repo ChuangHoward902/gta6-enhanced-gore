@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // Kerosene - Enhanced Gore on any layer (wounds.cpp): bodies give way without the layer's help.
 //
 // Two things are needed for a hollow in somebody's body: the programs that shape people have to know where it is, and move the
@@ -135,7 +137,11 @@ std::vector<uint8_t> remade(const uint8_t* c, size_t size) {
 
 #if defined(_WIN32) && defined(_MSC_VER)
 namespace {
+#ifndef KEROSENE_NO_GORE  // EnhancedGore.asi looks for this name in Kerosene.asi
 constexpr const char* kEnv = "KEROSENE_GORE_PROGRAMS";  // which have been handed over, for the next Kerosene in this game (an Insert reload)
+#else
+constexpr const char* kEnv = "KEROSENE_NO_GORE";
+#endif
 std::atomic<uint32_t> g_done{0};
 uint32_t handedOver() {
     char v[16] = {};
@@ -160,7 +166,7 @@ void** g_import = nullptr;  // the game's import of D3D12XboxCreateDevice
 void** g_table = nullptr;   // the device's methods
 std::atomic<int> g_inside{0};
 std::atomic<bool> g_taken{false};
-ULONGLONG g_came = 0;       // when this Kerosene was loaded
+ULONGLONG g_came = 0;       // when we were loaded
 constexpr int kImport = 3;
 
 void* door(int i, void* ours, void* was) {
@@ -213,7 +219,7 @@ struct Inside {
         static std::atomic<bool> told{false};
         if (g_done.load() == kAll) {  // all have come by
             giveBack();
-            if (!told.exchange(true)) util::log("goreskin: the %d programs that shape people know wounds now, %d ms after Kerosene came", gore::kProgramCount, int(GetTickCount64() - g_came));
+            if (!told.exchange(true)) util::log("goreskin: the %d programs that shape people know wounds now, %d ms after we came", gore::kProgramCount, int(GetTickCount64() - g_came));
         }
         g_inside.fetch_sub(1);
     }
@@ -319,6 +325,76 @@ uint32_t listed(const uint8_t* base) {
 }
 constexpr uint32_t kImports = 0x06791AB4;
 
+// ---- too late for that --------------------------------------------------------------------------
+// A plugin host may take longer than the game does (ViceHook 0.28 and later: 3 s): then the programs have been made without us. The game is asked to
+// make them once more. It keeps a record of each: which program it is (+0x18), what the device made of it (+0x120), and all that's needed to read it from
+// its files again. The function that makes one gets a copy of such a record; on the way to the device the program comes by as it would have at the start.
+// What was made takes the old one's place in the record itself, a few seconds later (a layer may translate it meanwhile) and all of them at once. The old
+// ones stay as they are: somebody may be drawing with them.
+constexpr uint32_t kMake = 0x0247FD30, kMethods = 0x061ECE00;  // bool (record); what every record begins with
+constexpr uint8_t kMakeBytes[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0xB8, 0x80, 0x20, 0x03, 0x00, 0xE8};
+constexpr size_t kRecordSize = 0x170, kWhich = 0x18, kSig = 0x118, kMade = 0x120;
+constexpr struct { uint32_t at; const char* name; } kGroups[] = {{0x078A9A00, "ped_skinning_cs"}, {0x0840DAA8, "bvh_skinning"}};  // where it keeps its two groups of them
+constexpr size_t kGroupCount = 0xCFA, kGroupName = 0xD08, kGroupRecords = 0xD48;
+constexpr uint64_t kIds[gore::kProgramCount] = {  // in the order of gore::kPrograms
+    0xEA687421A40B4649, 0xF1103B505BED0D61, 0x3221AB932302EDF5, 0xC4479EEE24364C55, 0xE591FC6A25C2635E, 0xDCBA952A3A2A30EF, 0xACDF31E045176D2D,
+    0x7BF3B5E8E372ABCE, 0x1E72EE006EC4F5DD, 0xC851FB2CD6A3858D, 0xD8D3DBE251AA7D9A, 0xA2F485D0562A6F0E, 0xF3A4F76D1EBF41E7, 0xE851E0A84D86A22B,
+    0xC01EC48E00B3B2D9, 0xBB8D3BA4708CF10C, 0x4E80190113E8851B, 0x101D53C0EEB96F74, 0xC4D191EF1D03C439, 0x5EEA0CB985F81FAC, 0xB064EC8EF4182F67};
+struct Again {
+    uint8_t* record = nullptr;
+    void* made = nullptr;
+};
+Again g_again[gore::kProgramCount];
+int g_againState = 0;  // 0 not looked, 1 at it, 2 done or not possible
+double g_againAt = 0;
+bool findRecords(const uint8_t* base) {
+    __try {
+        if (memcmp(base + kMake, kMakeBytes, sizeof kMakeBytes)) return false;
+        for (const auto& g : kGroups) {
+            const uint8_t* set = *reinterpret_cast<const uint8_t* const*>(base + g.at);
+            if (!set || strcmp(*reinterpret_cast<const char* const*>(set + kGroupName), g.name)) return false;
+            const int n = *reinterpret_cast<const uint16_t*>(set + kGroupCount);
+            for (int i = 0; i < n && n < 256; ++i) {
+                uint8_t* const r = reinterpret_cast<uint8_t* const*>(set + kGroupRecords)[i];
+                if (!r || *reinterpret_cast<const uint8_t* const*>(r) != base + kMethods) return false;
+                for (int k = 0; k < gore::kProgramCount; ++k)
+                    if (u64(r + kWhich) == kIds[k]) g_again[k].record = r;
+            }
+        }
+        for (const Again& a : g_again)
+            if (!a.record || !u64(a.record + kSig) || !u64(a.record + kMade)) return false;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+void* guardedMake(const uint8_t* base, const uint8_t* record) {
+    alignas(16) uint8_t copy[kRecordSize];
+    __try {
+        memcpy(copy, record, sizeof copy);
+        put64(copy + kMade, 0);
+        reinterpret_cast<bool (*)(void*)>(const_cast<uint8_t*>(base) + kMake)(copy);
+        return reinterpret_cast<void*>(u64(copy + kMade));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+bool guardedPut(uint8_t* record, void* made) {
+    __try {
+        InterlockedExchangePointer(reinterpret_cast<void**>(record + kMade), made);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+int putAgain() {
+    int n = 0;
+    for (const Again& a : g_again)
+        if (a.made && guardedPut(a.record, a.made)) ++n;
+    g_againState = 2;
+    return n;
+}
+
 // ---- the records -------------------------------------------------------------------------------
 constexpr size_t kFields = 0x20;                    // the 416 bytes in the game's object
 constexpr size_t kHeader = 0x10C, kFirst = 0x34;   // of them: whether there are wounds and how loose the clothes are, and six wounds
@@ -370,10 +446,12 @@ bool bound() {
 }
 }  // namespace
 
-void watch() {
+static bool wanted() {
     char v[16] = {};
-    if (handedOver()) return;  // a reload: the programs were made long ago
-    if (GetEnvironmentVariableA("KEROSENE_GORE_SKIN", v, sizeof v) && v[0] == '0') return;
+    return !(GetEnvironmentVariableA("KEROSENE_GORE_SKIN", v, sizeof v) && v[0] == '0');
+}
+void watch() {
+    if (handedOver() || !wanted()) return;  // a reload: the programs were made long ago
     auto* base = reinterpret_cast<uint8_t*>(getGameBase());
     void** at = nullptr;
     if (base)
@@ -387,13 +465,47 @@ void watch() {
 }
 bool ready() {
     static uint32_t told = ~0u;
+    if (g_againState != 2) return false;  // (again() looks first whether they are, and is at it otherwise)
     const uint32_t have = handedOver();
     if (have != told) told = have, util::log("goreskin: %d of %d programs know wounds", int(__popcnt(have)), gore::kProgramCount);
     for (int i = 0; i < gore::kProgramCount; ++i)  // those for the picture have to be there; without one for the ray tracing (bvh) only its shadow stays whole
         if (!(have >> i & 1) && strncmp(gore::kPrograms[i].name, "bvh_", 4)) return false;
     return bound();
 }
-bool late() { return g_import && handedOver() != kAll; }
+// Every frame, on the game's script thread, as long as the programs aren't in place: one of them a frame.
+void again(double now) {
+    if (g_againState == 2) return;
+    const auto* base = reinterpret_cast<const uint8_t*>(getGameBase());
+    if (!g_againState) {
+        g_againState = 2;
+        if (handedOver() == kAll || !wanted() || !bodyshape::supported(nullptr)) return;
+        if (!findRecords(base)) return util::log("goreskin: the game made its programs before this came, and its records of them aren't where 1.0.2.1 has them");
+        if (void** t = methodsNow(base)) take(t, "had");
+        if (!g_table) return util::log("goreskin: the game made its programs before this came, and its device isn't to be found");
+        g_againState = 1;
+        util::log("goreskin: the game made its programs before this came: it makes %d of them once more", gore::kProgramCount - int(__popcnt(handedOver())));
+    }
+    static double spent = 0, most = 0;
+    for (int k = 0; k < gore::kProgramCount && !g_againAt; ++k) {
+        Again& a = g_again[k];
+        if (a.made || !a.record || handedOver() >> k & 1) continue;
+        const double from = util::now();
+        for (int i = 0; i < 3; ++i) write(&g_table[kSlots[i]], &g_doors[i]);
+        a.made = guardedMake(base, a.record);
+        const double took = (util::now() - from) * 1000;
+        spent += took, most = std::max(most, took);
+        if (a.made && g_done.load() >> k & 1) return;  // the next one in the next frame
+        util::log("goreskin: %s can't be made once more (%s)", gore::kPrograms[k].name, a.made ? "it came by unchanged" : "the game's function gave nothing");
+        a.made = nullptr;
+        giveBack();
+        g_againAt = now;  // those there are go in their places all the same: they count as handed over
+    }
+    if (!g_againAt) g_againAt = now + 2.5;
+    if (now < g_againAt) return;
+    const int n = putAgain();
+    util::log("goreskin: %d programs made once more, %.0f ms in all, %.0f at most in a frame", n, spent, most);
+}
+bool late() { return g_againState != 1 && g_import && handedOver() != kAll; }
 void set(uint64_t ped, const uint32_t* wounds, int n, uint32_t head) {
     int at = -1, top = g_top.load();
     for (int i = 0; i < top && at < 0; ++i)
@@ -411,6 +523,7 @@ void set(uint64_t ped, const uint32_t* wounds, int n, uint32_t head) {
     if (at >= top) g_top.store(at + 1, std::memory_order_release);
 }
 void shutdown() {
+    if (g_againState == 1) putAgain();  // the next one takes them for being in place
     if (!g_doors) return;
     if (g_import && *g_import == &g_doors[kImport]) write(g_import, g_doors[kImport].was);
     giveBack();
@@ -420,6 +533,7 @@ void shutdown() {
 }
 #else
 void watch() {}
+void again(double) {}
 bool ready() { return false; }
 bool late() { return false; }
 void set(uint64_t, const uint32_t*, int, uint32_t) {}

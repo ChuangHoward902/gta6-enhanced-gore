@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // Kerosene - Enhanced Gore (Sandbox > Enhanced Gore): where a bullet hits somebody's torso the body gives way, deeper
 // with every hit, and past a number of hits of a strong gun in it, or with the one that kills, the belly opens and shows what's
 // inside: in one place, on the side that was hit; on who is down the other side opens as well when it's hit, smaller. Heads
@@ -1439,6 +1441,7 @@ void tick(double now) {
     (void)s_unloadHandler;
     limbs::leave();
     if ((!g_on && g_people.empty() && !g_dirty) || !check()) return;
+    goreskin::again(now);
     silence(g_on && !g_sounds);
     if (g_on) hits(now), asked(now), heads(now);
     if (g_on && limbs::on()) askFirst();

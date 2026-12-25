@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // Kerosene - NPC Health (World > Traffic & Peds): the people around you take more to bring down.
 //
 // Most people have 150 health and lie down at 50. A blow with a knife or a fist is now and then one that floors them, whatever

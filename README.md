@@ -10,7 +10,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 **[EnhancedGore-1.3.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.0/EnhancedGore-1.3.0.zip)** (443 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
-The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/).
+The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
 ## What you need first
 
@@ -159,7 +159,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 **[EnhancedGore-1.3.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.0/EnhancedGore-1.3.0.zip)**（443 KB）：外掛、簡短說明和授權條款。
 
-[gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。
+[gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
 ## 需要先有
 

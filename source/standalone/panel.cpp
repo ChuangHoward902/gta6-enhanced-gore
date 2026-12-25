@@ -108,10 +108,10 @@ struct Line {
     const char* about;
 };
 std::vector<Line> g_lines;
-constexpr struct { const char* head; const char* rows[8]; } kGroups[] = {
+constexpr struct { const char* head; const char* rows[10]; } kGroups[] = {
     {"General", {"Enhanced Gore", "Story Characters", "NPC Health", "People With Wounds", "Clear Wounds"}},
-    {"Wounds", {"Opened By", "Opens After", "What's Inside", "Blades Open the Belly", "Blasts Tear Them Open"}},
-    {"Limbs", {"Any Limb Comes Off", "Limbs Come Off After", "A Lost Leg Kills", "Limbs Stay", "Limbs at Once", "Limbs Fly", "Down to the Bone"}},
+    {"Wounds", {"Opened By", "Opens After", "What's Inside", "Blades Open the Belly", "Strike, Don't Stomp", "Blasts Tear Them Open"}},
+    {"Limbs", {"Any Limb Comes Off", "Limbs Come Off After", "A Lost Leg Kills", "Vehicles Tear Limbs Off", "Vehicles: From", "Limbs Stay", "Limbs at Once", "Limbs Fly", "Down to the Bone"}},
     {"Flesh", {"Flesh Flies", "Flesh Stays", "Flesh at Once", "Flesh Sounds"}}};
 void fill() {
     g_lines.clear();
@@ -142,7 +142,8 @@ bool idle(const Line& l) {
     const std::string& k = row(l.row).key;
     if (k == "Enhanced Gore" || k == "NPC Health") return false;
     if (off("Enhanced Gore")) return true;
-    if (k == "Limbs Come Off After") return off("Any Limb Comes Off");
+    if (k == "Limbs Come Off After" || k == "Vehicles Tear Limbs Off") return off("Any Limb Comes Off");
+    if (k == "Vehicles: From") return off("Any Limb Comes Off") || off("Vehicles Tear Limbs Off");
     if (k == "Limbs at Once" || k == "Limbs Fly" || k == "Down to the Bone") return off("Limbs Stay");
     return false;
 }

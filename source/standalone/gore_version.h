@@ -2,7 +2,7 @@
 // Required Notice: Copyright (c) 2026 ChuangHoward902 (https://github.com/ChuangHoward902/gta6-enhanced-gore)
 // Enhanced Gore's version (EnhancedGore.rc includes this too: only #defines).
 #define GORE_VERSION_MAJOR  1
-#define GORE_VERSION_MINOR  3
-#define GORE_VERSION_PATCH  1
-#define GORE_VERSION_STRING "1.3.1"
+#define GORE_VERSION_MINOR  4
+#define GORE_VERSION_PATCH  0
+#define GORE_VERSION_STRING "1.4.0"
 #define GORE_ID             "io.github.chuanghoward902.enhanced-gore"

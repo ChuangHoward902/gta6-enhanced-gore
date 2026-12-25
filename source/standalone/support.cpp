@@ -527,6 +527,22 @@ std::vector<Ped> nearbyPeds(float radius, int max) {
     });
     return out;
 }
+Vehicle vehicle() { return PED::GET_VEHICLE_PED_IS_USING(me(), FALSE); }
+std::vector<Vehicle> nearbyVehicles(float radius, int max) {
+    constexpr uint64_t kNearbyVehicles = 0x05DEF27D30079634ull;  // GET_PED_NEARBY_VEHICLES
+    std::vector<Vehicle> out;
+    const Ped self = me();
+    if (!self.valid() || !nativeOk(kNearbyVehicles)) return out;
+    const Vector3 c = coords(self);
+    const Vehicle mine = vehicle();
+    scanManaged([&](Any buf) { PED::GET_PED_NEARBY_VEHICLES(self, buf); }, [&](const Entity& e) {
+        if (int(out.size()) >= max || e == mine) return;
+        for (const Vehicle& o : out)
+            if (o == e) return;
+        if (ENTITY::DOES_ENTITY_EXIST(e) && ENTITY::IS_ENTITY_A_VEHICLE(e) && dist(coords(e), c) <= radius) out.push_back(e);
+    });
+    return out;
+}
 }  // namespace game
 
 // ============================================================================================

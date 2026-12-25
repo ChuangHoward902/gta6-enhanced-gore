@@ -76,6 +76,24 @@ Blades Open the Belly
 A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. The second stab opens it, or the one that kills. Thrown ones count as well.
 刀、切肉刀或開山刀也會造成傷口，不管刺哪裡都開在肚子上。第二刀或致命的那一刀會打開。用丟的也算。
 
+Strike, Don't Stomp
+用武器打，不踩踏
+
+With a knife, a machete, a hammer or another tool in your hand you strike whoever lies on the ground with it. Without this the game often stomps on them, always when they're dead.
+手上拿刀、開山刀、鐵鎚或其他工具時，會用它攻擊倒在地上的人。關掉的話遊戲常常會改用腳踩，對死人則一定用踩的。
+
+Vehicles Tear Limbs Off
+車子會撞斷手腳
+
+Arms and legs come off whoever a fast vehicle hits, yours or any other. The faster it was, the more of them.
+被高速車輛撞到的人會斷手斷腳，不管是你的車還是別人的。車速越快，斷得越多。
+
+Vehicles: From
+車速要多快
+
+How fast a vehicle must be to take an arm or a leg off.
+車子至少要這個速度才會撞斷手腳。
+
 Blasts Tear Them Open
 爆炸會炸開肚子
 

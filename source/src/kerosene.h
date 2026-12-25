@@ -1142,6 +1142,7 @@ bool is(const Entity& e);              // one of them: a person to the game, onl
 // frames later) that's done (wounds::comesOff), so that one takes the other's place; none: the game has taken it off already. False: nothing is going to lie there (it
 // may be shot down to the bone).
 bool lost(const Ped& p, uint64_t obj, int part, wound::Vec way, wound::Vec speed, uint64_t had, const Ped* by = nullptr);
+void expect(const Ped* p, uint64_t obj, double now);  // a fast vehicle is about to run into them (null: into anybody): what comes off is made ready
 bool waits(uint64_t obj, int part);    // that arm, leg or head is about to
 void leave();                          // every frame, whether anything is on or not: copies that were deleted are let go of once they're gone
 void tick(double now);

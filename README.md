@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.3.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.1/EnhancedGore-1.3.1.zip)** (447 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.4.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.0/EnhancedGore-1.4.0.zip)** (457 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -57,7 +57,9 @@ To remove the mod, delete `EnhancedGore.asi` and `EnhancedGore.ini` from `mods`.
 - **Limbs:** powerful weapons take off the arm or leg they hit after a few shots: three hits of a rifle, or two bullets of any gun for a hand or a foot, and you choose how many it takes. What comes off flies the way the bullet went, stops at bodies and walls, and lies there in its own sleeve, trouser leg or shoe. Shots through the neck make the whole head fall, shots in the head itself burst it. The game's wet sound is left out, unless you switch it on.
 - **Down to the bone:** now and then the flesh is shot off instead, and only the bare bone is left on the body.
 - **A lost leg** doesn't kill: they fall and never get up again, but live, writhe and cry out. A switch makes it deadly.
-- **Blades and explosives:** the second stab opens the belly, and so do grenades and other blasts.
+- **Vehicles:** at 60 km/h or more they take arms and legs off whoever they hit, yours or anybody else's. The faster, the more. You choose the speed.
+- **Blades and explosives:** the second stab opens the belly, of the dead as well, and so do grenades and other blasts.
+- **No stomping:** with a knife, a machete, a hammer or another one-handed tool in your hand you strike whoever lies on the ground. A switch brings the stomping back.
 - **Flesh** flies out and stays on the ground for two minutes by default, or up to ten.
 - **NPC Health:** people around you can have 2 to 20 times their health.
 - **A menu** for all of it, in ten languages.
@@ -73,6 +75,8 @@ To remove the mod, delete `EnhancedGore.asi` and `EnhancedGore.ini` from `mods`.
 - Eight limbs can lie around by default, 24 at the most: each is one more person for the game to draw.
 - Of people in vehicles, and when an explosion takes off more at once than the mod has ready, only the bone is left.
 - The limb of somebody you didn't aim at comes off about a tenth of a second after the hit.
+- Somebody dead for more than about ten seconds loses no more limbs to vehicles: a rule of the game.
+- Without a weapon in your hand, you still stomp.
 - Limbs and flesh on the ground have no physics: they can't be kicked or shot.
 - While somebody with an open wound is being shocked by a stun gun, the organs look far too big.
 - Other mods that change dismemberment may overlap with this one.
@@ -99,6 +103,13 @@ Everything the plugin is made of is in [source](source). To build it, install Vi
 The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.com/ChuangHoward902/gta6-enhanced-gore/tree/v1.2).
 
 ## Changes
+
+**1.4.0**
+
+- Vehicles take arms and legs off whoever they hit at 60 km/h or more. The speed can be changed, and there is a switch
+- With a knife, a machete, a hammer or another one-handed tool, you strike people on the ground instead of stomping on them. There is a switch for this as well
+- Stabs into somebody already dead open the belly, too
+- Some people never got any wounds, whatever hit them. They get them now
 
 **1.3.1**
 
@@ -163,7 +174,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.3.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.3.1/EnhancedGore-1.3.1.zip)**（447 KB）：外掛、簡短說明和授權條款。
+**[EnhancedGore-1.4.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.0/EnhancedGore-1.4.0.zip)**（457 KB）：外掛、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -212,7 +223,9 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - **斷肢：** 強力武器打中手臂或腿幾下就會斷（步槍 3 槍），手掌和腳掌任何槍 2 槍就斷，要幾槍可以自己調。斷掉的部位會順著子彈的方向飛，撞到身體或牆會停下來，連著袖子、褲管或鞋子留在地上。打中脖子時整顆頭會掉下來，直接打頭會爆掉。遊戲原本斷肢的濕黏聲已經拿掉，想要可以開回來。
 - **只剩骨頭：** 有時候是肉被打掉，只剩骨頭留在身上。
 - **斷腿不會死：** 會倒地、再也站不起來，但還活著，會掙扎和喊叫。想要斷腿就死的話有開關。
-- **刀和爆炸：** 第二刀會打開肚子，手榴彈和其他爆炸也會。
+- **車輛：** 時速 60 公里以上撞到人會斷手斷腳，越快斷越多，別人的車也算。速度可以自己調。
+- **刀和爆炸：** 第二刀會打開肚子，死掉的人也可以，手榴彈和其他爆炸也會。
+- **不再踩踏：** 手上拿刀、開山刀、鐵鎚或其他單手工具時，會直接打倒在地上的人。想要踩踏可以開回來。
 - **肉塊** 會噴出來留在地上，預設兩分鐘，最多十分鐘，最多 1000 塊。
 - **設定：** 哪些武器會開、打開和斷肢各要打幾下、裡面有什麼、肉塊和斷肢多少、斷肢飛多遠、多常只剩骨頭，都可以調。
 - **NPC 生命值：** 附近的人血量可以調成 2 到 20 倍。
@@ -229,12 +242,21 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 地上的斷肢預設 8 個，最多 24 個，每個都等於讓遊戲多畫一個人。
 - 人在車裡，或爆炸一次炸斷太多時，只會剩骨頭，不會有斷肢掉出來。
 - 沒瞄準就打到的人，斷肢大約會晚 0.1 秒。
+- 死超過大約 10 秒的人，被車撞不會再斷，這是遊戲本身的規則。
+- 空手時還是會踩。
 - 地上的斷肢和肉塊沒有物理效果，踢不動也打不動。
 - 傷口打開的人被電擊槍電到時，內臟會變得很大。
 - 其他會改斷肢的模組可能會跟這個衝突。
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.4.0**
+
+- 車子以時速 60 公里以上撞到人會斷手斷腳，速度可以調，也有開關
+- 手上拿刀、開山刀、鐵鎚或其他單手工具時，會直接打倒在地上的人，不再踩踏，也有開關
+- 用刀刺已經死掉的人，肚子也會打開
+- 有些人以前怎麼打都不會有傷口，現在會有了
 
 **1.3.1**
 

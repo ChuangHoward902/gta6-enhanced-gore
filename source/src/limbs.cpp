@@ -806,11 +806,27 @@ void stockBones(int n) {  // worker fiber
     }
 }
 // Whom you aim at, and whom you aimed at before: the first is most likely hit next. low: at a thigh or the neck.
+double g_fastAt = -100;  // when you last drove fast enough to take limbs off
 struct Want { Ped p; uint64_t obj = 0; bool woman = false, low = false; double at = 0; };
 std::vector<Want> g_want;
 bool womanOf(const Ped& p) {
     const char body = wearlook::bodyOf(game::modelOf(p));
     return body == 'f' || body == 'F';
+}
+// Somebody who may lose something in a moment: to the front. False: nobody who may.
+bool wanted(const Ped& p, uint64_t obj, double now) {
+    auto w = std::find_if(g_want.begin(), g_want.end(), [&](const Want& x) { return x.obj == obj && x.p == p; });
+    if (w == g_want.end()) {
+        if (!obj || !wounds::may(p) || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) return false;
+        Want n;
+        n.p = p, n.obj = obj, n.woman = womanOf(p);
+        g_want.insert(g_want.begin(), n);
+        if (g_want.size() > 2) g_want.resize(2);
+    } else if (w != g_want.begin()) {
+        std::rotate(g_want.begin(), w, w + 1);
+    }
+    g_want.front().at = now;
+    return true;
 }
 void lookAhead(double now) {
     g_want.erase(std::remove_if(g_want.begin(), g_want.end(), [now](const Want& w) { return now - w.at > 6 || !game::exists(w.p) || metaped::pedObject(w.p) != w.obj; }), g_want.end());
@@ -823,23 +839,10 @@ void lookAhead(double now) {
     if (!e.valid() && (PLAYER::IS_PLAYER_FREE_AIMING(game::player()) || PED::IS_PED_SHOOTING(me))) e = game::lastAim().ped;
     if (!e.valid() || !game::isPed(e) || is(e)) return;
     const Ped p = e;
-    const uint64_t obj = metaped::pedObject(p);
-    auto w = std::find_if(g_want.begin(), g_want.end(), [&](const Want& x) { return x.obj == obj && x.p == p; });
-    if (w == g_want.end()) {
-        if (!obj || !wounds::may(p) || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) return;
-        Want n;
-        n.p = p, n.obj = obj, n.woman = womanOf(p);
-        g_want.insert(g_want.begin(), n);
-        if (g_want.size() > 2) g_want.resize(2);
-        w = g_want.begin();
-    } else if (w != g_want.begin()) {
-        std::rotate(g_want.begin(), w, w + 1);
-        w = g_want.begin();
-    }
-    w->at = now;
+    if (!wanted(p, metaped::pedObject(p), now)) return;
     const Vector3 from = CAM::GET_GAMEPLAY_CAM_COORD(), way = game::rotToDir(CAM::GET_GAMEPLAY_CAM_ROT(2)), c = game::coords(p);
     const float high = from.z + way.z * ((c.x - from.x) * way.x + (c.y - from.y) * way.y + (c.z - from.z) * way.z) - c.z;
-    w->low = high > 0.48f || (high < -0.08f && high > -0.5f);
+    g_want.front().low = high > 0.48f || (high < -0.08f && high > -0.5f);
 }
 // A stand-in puts on the look of whoever you aim at before you fire: then what comes off them is there in the very frame that they are hit. The game takes about a tenth
 // of a second to dress somebody; one at a time.
@@ -891,6 +894,7 @@ void keepReady(double now) {
     if (now < look) return;
     look = now + 0.4;
     if (const int n = wounds::takesLimbs(engine::weapon::held(toHandle(game::me())))) g_wantedAt = now, g_atOnce = n;
+    if (now - g_fastAt < 1) g_wantedAt = now, g_atOnce = std::max(g_atOnce, 2);
     const bool wanted = now - g_wantedAt < kKept || now - g_lostAt < kKept;
     const Vector3 at = below();
     int have[2] = {};
@@ -960,6 +964,11 @@ bool is(const Entity& e) {
     (void)e;
 #endif
     return false;
+}
+void expect(const Ped* p, uint64_t obj, double now) {
+    if (!on()) return;
+    g_fastAt = now;
+    if (p) wanted(*p, obj, now);
 }
 bool waits(uint64_t obj, int part) {
 #if defined(_WIN32) && defined(_MSC_VER)

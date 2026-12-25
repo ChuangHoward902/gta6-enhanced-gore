@@ -56,6 +56,9 @@ int g_opens = kStrongGuns;
 bool g_limbs = true;
 bool g_story = true;
 bool g_blades = true, g_blasts = true;
+bool g_noStomp = true;             // with a blade or a tool in your hand you don't stomp on who lies there
+bool g_rams = true;                // vehicles take arms and legs off
+int g_ramFrom = 60;                // km/h
 int g_limbAfter = 4;               // hits before an arm or a leg comes off: wound::comesOff
 int g_mostFlesh = 160;             // pieces on the ground: the oldest goes for a new one
 bool g_spray = true;
@@ -90,6 +93,7 @@ struct Person {
     Ped ped;
     int serial = 0;           // the same person wounded again after they were let go is another one
     uint64_t obj = 0;
+    uint32_t plain = 0x3FCCCCCD;  // the value that is there without a wound
     uintptr_t comp = 0;
     int slot = 0;
     double hitAt = 0, lookAt = 0, fleshAt = 0, stainAt = 0;
@@ -196,13 +200,16 @@ bool check() {
 }
 
 // ---- who ------------------------------------------------------------------------------------------
-Ped pedOf(uint64_t obj) {
-    using Fn = int (*)(int, Entity*, int);
-    static const Fn list = [] {  // ViceHook 0.14.0
+using ListFn = int (*)(int, Entity*, int);
+ListFn listAll() {  // ViceHook 0.14.0: all people, the dead as well
+    static const ListFn list = [] {
         HMODULE vh = GetModuleHandleW(L"ViceHook.dll");
-        return vh ? reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(vh, "worldGetAll"))) : nullptr;
+        return vh ? reinterpret_cast<ListFn>(reinterpret_cast<void*>(GetProcAddress(vh, "worldGetAll"))) : nullptr;
     }();
-    if (list) {
+    return list;
+}
+Ped pedOf(uint64_t obj) {
+    if (const ListFn list = listAll()) {
         static Entity all[1024];
         const int n = std::min(list(VH_WORLD_PEDS, all, int(std::size(all))), int(std::size(all)));
         for (int i = 0; i < n; ++i)
@@ -212,6 +219,21 @@ Ped pedOf(uint64_t obj) {
     for (const Ped& p : game::nearbyPeds(150.f, 256))
         if (metaped::pedObject(p) == obj) return p;
     return Ped{};
+}
+// Whoever is near one of these places, dead or alive (the game's own list of those near somebody, nearbyPeds, has nobody who is dead).
+std::vector<Ped> around(const std::vector<Vector3>& places, float radius) {
+    static Entity all[1024];
+    const ListFn list = listAll();
+    if (!list) return game::nearbyPeds(100.f, 256);
+    const int n = std::min(list(VH_WORLD_PEDS, all, int(std::size(all))), int(std::size(all)));
+    const Ped me = game::me();
+    std::vector<Ped> out;
+    for (int i = 0; i < n; ++i) {
+        if (all[i] == me || !game::exists(all[i])) continue;
+        const Vector3 c = game::coords(all[i]);
+        if (std::any_of(places.begin(), places.end(), [&](const Vector3& p) { return game::dist(p, c) <= radius; }) && !limbs::is(all[i])) out.push_back(all[i]);
+    }
+    return out;
 }
 // Who somebody is here; kNobody: they never have wounds.
 enum Who { kNobody, kStreet, kStory };
@@ -283,16 +305,21 @@ bool mark(Person& x) {
     if (!c || !rd(c + kValue, now)) return false;
     x.comp = c;
     if (now == want) return true;
-    if (now != kPlain && (now & 0xFFFFFF00u) != kMark) {  // not what everybody has: something of the game's own, left alone
-        static int told = 0;
-        if (told++ < 3) util::log("wounds: a person's value is %08X, not 1.6: left alone", now);
-        return false;
+    if ((now & 0xFFFFFF00u) != kMark) {
+        float is = 0;
+        memcpy(&is, &now, sizeof is);
+        if (!(is >= 1.f && is <= 2.5f)) {  // not what people have (1.6, some 1.5): something of the game's own, left alone
+            static int told = 0;
+            if (told++ < 3) util::log("wounds: a person's value is %08X: left alone", now);
+            return false;
+        }
+        x.plain = now;
     }
     return put(c + kValue, want);
 }
 void unmark(Person& x) {
     uint32_t now = 0;
-    if (x.comp && rd(x.comp + kValue, now) && now == kMark + uint32_t(x.slot)) put(x.comp + kValue, kPlain);
+    if (x.comp && rd(x.comp + kValue, now) && now == kMark + uint32_t(x.slot)) put(x.comp + kValue, x.plain);
 }
 // Somebody's wounds for the game's programs.
 void tell(const Person& x) {
@@ -1393,6 +1420,235 @@ void blasts(double now) {
         burst(p, from, wound::unit(out - side * 1.2f, out), kOpened);
     }
 }
+// ---- strike, don't stomp -----------------------------------------------------------------------------
+// The game stomps on whoever is dead, and often on who is only down, whatever is in your hand. Its melee moves are in one table, by name: a definition each. Three
+// of them are stomps. While you hold a blade or a tool they're what the game does with that on the ground anyway: the stab, the chop or the blow it has for it.
+constexpr uint32_t kMoves = 0x0ABB6490, kMoveOf = 0x013D7DC0;  // the table of definitions, and the routine that finds one in it
+constexpr uint32_t kStomps[] = {0x8E106171, 0xDE10F0E9, 0x313D3654};
+constexpr uint32_t kStompKind = 0xD5885313, kStrikeKind = 0xE5105CF7;    // what sort of move it is (+0xA0)
+constexpr size_t kMoveFrom = 0x20, kMoveSize = 0xB0, kKind = 0xA0;       // of a definition: what comes after its name
+struct Strikes { uint32_t of[3]; };
+constexpr Strikes kStabs{{0x01181B90, 0x52B73ECD, 0x73267FAB}}, kChops{{0x0C342F4E, 0xFA588B97, 0x2DE272AA}}, kBlows{{0x16B761EF, 0xAE9C91AB, 0xC4CABE07}};
+const Strikes* strikesOf(uint32_t weapon) {
+    constexpr uint32_t kMachete = 0xED6E6008, kCleaver = 0xD5B28DE0;
+    // The tools for one hand and the baton. With what takes two (a bat, a pipe, a shovel, a golf club) nobody stomps.
+    static const uint32_t kTools[] = {0x3BB4EDF6, 0x573FE73A, 0xF59F9D17, 0x92B24A47, 0x72E7B75C, 0xD39BACD9, 0x2ADA4BA0, 0xDC972F17, 0xC64CC482, 0x535741A4, 0x6531E559, 0x304358ED};
+    if (weapon == kMachete || weapon == kCleaver) return &kChops;
+    if (std::find(std::begin(kTools), std::end(kTools), weapon) != std::end(kTools)) return &kBlows;
+    return !strcmp(weapons::category(weapon), "Knives & Blades") ? &kStabs : nullptr;
+}
+uint64_t moveOf(uint32_t name) {
+    __try {
+        const uint64_t table = *reinterpret_cast<uint64_t*>(*reinterpret_cast<uint64_t*>(g_base + kMoves) + 8);
+        const uint64_t m = reinterpret_cast<uint64_t (*)(uint64_t, uint32_t)>(g_base + kMoveOf)(table, name);
+        return m && *reinterpret_cast<uint32_t*>(m + 0x10) == name ? m : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+struct Stomp { uint64_t at = 0; uint8_t was[kMoveSize] = {}, now[kMoveSize] = {}; };
+Stomp g_stomps[3];
+const Strikes* g_strikes = nullptr;  // what the stomps are now; null: stomps
+bool putMove(uint64_t at, const uint8_t* what) {
+    __try {
+        return memcpy(reinterpret_cast<void*>(at + kMoveFrom), what, kMoveSize), true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+void stompsAgain() {  // as the game has them
+    if (!g_strikes) return;
+    g_strikes = nullptr;
+    uint8_t is[kMoveSize];
+    for (Stomp& s : g_stomps)
+        if (s.at && peek(s.at + kMoveFrom, is, sizeof is) && !memcmp(is, s.now, sizeof is)) putMove(s.at, s.was);  // (else the game has read its table anew)
+}
+void stomps(double now) {
+    static int state = 0;
+    static double look = 0;
+    if (state < 0 || now < look) return;
+    look = now + 0.1;
+    if (!state) {
+        static const uint8_t first[] = {0x56, 0x44, 0x0F, 0xB7, 0x81, 0xA8, 0x00, 0x00, 0x00, 0x4D, 0x85, 0xC0, 0x74};
+        uint8_t is[sizeof first] = {};
+        state = peek(g_base + kMoveOf, is, sizeof is) && !memcmp(is, first, sizeof is) ? 1 : -1;
+        if (state < 0) return util::log("wounds: stomps stay: the table of moves isn't where 1.0.2.1 has it");
+    }
+    const Ped me = game::me();
+    const Strikes* const want = g_on && g_noStomp && game::exists(me) ? strikesOf(engine::weapon::held(toHandle(me))) : nullptr;
+    if (want == g_strikes || (game::exists(me) && PED::IS_PED_PERFORMING_MELEE_ACTION(me, 0, 0))) return;  // (not in the middle of one)
+    stompsAgain();
+    if (!want) return;
+    Stomp all[3];
+    for (int i = 0; i < 3; ++i) {
+        const uint64_t from = moveOf(want->of[i]);
+        uint32_t kind = 0, strike = 0;
+        all[i].at = moveOf(kStomps[i]);
+        if (!all[i].at || !from || !rd(all[i].at + kKind, kind) || !rd(from + kKind, strike) || kind != kStompKind || strike != kStrikeKind ||
+            !peek(all[i].at + kMoveFrom, all[i].was, kMoveSize) || !peek(from + kMoveFrom, all[i].now, kMoveSize)) {
+            state = -1;
+            return util::log("wounds: stomps stay: move %d isn't what 1.0.2.1 has (%08X, %08X)", i, kind, strike);
+        }
+    }
+    std::copy(std::begin(all), std::end(all), g_stomps);
+    g_strikes = want;
+    for (const Stomp& s : g_stomps) putMove(s.at, s.now);
+    static int told = 0;
+    if (told++ < 5) util::log("wounds: no stomping: %s", want == &kStabs ? "stabs" : want == &kChops ? "chops" : "blows");
+}
+// The dead lose no health to a blade and the game notes no hit on them: a stab is what is left of a move that was a stomp, at the moment the hand is down.
+void stabsTheDead(double now) {
+    static double since = 0, look = 0;
+    static uint32_t in = 0;
+    static bool done = false;
+    if ((g_strikes != &kStabs && g_strikes != &kChops) || (!in && now < look)) return;
+    look = now + 0.03;
+    const Ped me = game::me();
+    uint32_t is = 0;
+    for (uint32_t name : kStomps)
+        if (PED::IS_PED_PERFORMING_MELEE_ACTION(me, 0, name)) is = name;
+    if (is != in) in = is, since = now, done = false;
+    if (!in || done || now - since < 0.4) return;
+    done = true;
+    Ped who{};
+    float best = 1.7f;
+    const Vector3 c = game::coords(me);
+    for (const Ped& p : around({c}, 3.f)) {
+        const Vector3 b = PED::GET_PED_BONE_COORDS(p, kBellyBone, Vector3{0, 0, 0});
+        const float d = std::hypot(b.x - c.x, b.y - c.y);
+        if (d < best && ENTITY::IS_ENTITY_DEAD(p)) best = d, who = p;
+    }
+    const uint64_t obj = who.valid() ? metaped::pedObject(who) : 0;
+    if (!obj) return;
+    const bool may = belly(who, obj, Gun{kStab, true}, false, now) != nullptr;
+    static int told = 0;
+    if (told++ < 20) util::log("wounds: a blade in somebody dead, %.2f m from you%s", best, may ? "" : " (not somebody who may)");
+}
+// ---- vehicles ----------------------------------------------------------------------------------------
+// Somebody loses health with a fast vehicle at them that the game says did it: arms and legs come off, more of them the faster it was. What it did just before
+// counts, for the hit slows it down. The dead lose no health: for them it's enough that it runs into them.
+struct Ram { Vehicle v; Vec way; float speed = 0, top = 0; double topAt = 0; bool yours = false; };
+struct Near { Ped p; uint64_t obj = 0; int hp = 0; double lostAt = -100; };
+void ram(const Near& n, const Ram& r, int hp, double now) {
+    const uint64_t obj = n.obj;
+    const Who who = whoIs(n.p);
+    const bool dead = hp <= 0 || ENTITY::IS_ENTITY_DEAD(n.p);
+    if (who == kNobody || (who == kStory && !dead && !r.yours) || !canTake() || !mayLose(obj)) return;
+    static uint32_t seed = 0;
+    wound::Dice d(uint32_t(int64_t(now * 1000)) + ++seed * 77);
+    const float over = r.top * 3.6f / float(std::max(10, g_ramFrom));  // 1: just fast enough
+    const float likely[] = {0.8f + (over - 1), 0.4f + (over - 1) * 0.7f, (over - 1.2f) * 0.6f, (over - 1.6f) * 0.5f};
+    const Vector3 v = vh::invoke<Vector3>(0x95BE623A0D24F67Eull, n.p, FALSE);  // GET_ENTITY_SPEED_VECTOR
+    const float speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), slow = speed > 14 ? 14 / speed : 1.f;
+    const uint64_t had = offOf(obj);
+    int off = 0;
+    bool done[4] = {};
+    for (const float chance : likely) {
+        if (d.roll() >= chance) continue;
+        const float pick = d.roll();
+        int which = pick < 0.35f ? 3 : pick < 0.7f ? 2 : pick < 0.85f ? 1 : 0;  // legs more often: that's where it hits
+        for (int i = 0; i < 4 && done[which]; ++i) which = (which + 1) % 4;
+        done[which] = true;
+        const float how = d.roll();
+        const int from = 3 + which * 3, part = from + (how < 0.45f ? 2 : how < 0.85f ? 1 : 0);
+        if ((had >> part & (7u >> (part % 3))) || limbs::waits(obj, part)) continue;  // it, or what it was on, is off
+        const Vec side{-r.way.y, r.way.x, 0};
+        const Vec way = wound::unit(r.way + side * d.about(0.7f) + Vec{0, 0, 0.15f + 0.3f * d.roll()}, r.way);
+        knocked(obj, way, now);
+        const Ped by = r.yours ? game::me() : n.p;
+        if (limbs::lost(n.p, obj, part, way, {v.x * slow, v.y * slow, v.z * slow}, had, &by) || comesOff(n.p, obj, part, way, by)) ++off;
+    }
+    if (off) {
+        const Vector3 c = game::coords(n.p);
+        burst(n.p, {c.x, c.y, c.z}, r.way, kLimb);
+    }
+    static int told = 0;
+    if (told++ < 40) util::log("wounds: hit by %s vehicle at %.0f km/h: %d health, %d left: %d off", r.yours ? "your" : "a", r.top * 3.6f, n.hp - hp, hp, off);
+}
+void rams(double now) {
+    constexpr float kLook = 25.f;  // metres from a fast vehicle: who may be hit before the next look
+    static std::vector<Ram> fast;
+    static std::vector<Near> near_;
+    static std::vector<std::pair<uint64_t, double>> done;  // each once a crash
+    static double look = 0;
+    const float least = float(g_ramFrom) / 3.6f;
+    if (now >= look) {
+        look = now + 0.2;
+        std::vector<Ram> was;
+        was.swap(fast);
+        const Vehicle mine = game::vehicle();
+        const auto add = [&](const Vehicle& v, bool yours) {
+            const float speed = ENTITY::GET_ENTITY_SPEED(v);
+            const auto old = std::find_if(was.begin(), was.end(), [&](const Ram& r) { return r.v == v; });
+            if (fast.size() >= 8 || (speed < least && (old == was.end() || now - old->topAt > 0.4))) return;
+            fast.push_back(old != was.end() ? *old : Ram{v, {}, speed, speed, now, yours});
+        };
+        if (game::exists(mine)) add(mine, true);
+        if (!fast.empty()) limbs::expect(nullptr, 0, now);
+        for (const Vehicle& v : game::nearbyVehicles(80.f, 32))
+            if (!(v == mine)) add(v, false);
+        std::vector<Near> before;
+        before.swap(near_);
+        if (!fast.empty()) {
+            std::vector<Vector3> where;
+            for (const Ram& r : fast) where.push_back(game::coords(r.v));
+            for (const Ped& p : around(where, kLook)) {
+                if (PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) continue;
+                const uint64_t obj = metaped::pedObject(p);
+                const auto old = std::find_if(before.begin(), before.end(), [obj](const Near& n) { return n.obj == obj; });
+                if (obj) near_.push_back(old != before.end() ? *old : Near{p, obj, ENTITY::GET_ENTITY_HEALTH(p)});
+            }
+        }
+        done.erase(std::remove_if(done.begin(), done.end(), [now](const auto& e) { return now - e.second > 1.5; }), done.end());
+    }
+    if (fast.empty() || near_.empty()) return;
+    for (size_t i = fast.size(); i-- > 0;) {
+        Ram& r = fast[i];
+        if (!game::exists(r.v)) {
+            fast.erase(fast.begin() + long(i));
+            continue;
+        }
+        const Vector3 v = vh::invoke<Vector3>(0x95BE623A0D24F67Eull, r.v, FALSE);
+        r.speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+        if (r.speed >= r.top || now - r.topAt > 0.3) r.top = std::min(r.speed, r.top + 1.5f), r.topAt = now, r.way = wound::unit({v.x, v.y, 0}, {1, 0, 0});
+    }
+    const Near* next = nullptr;  // who is hit next: in the way of one, and at most a second off
+    float soon = 1.f;
+    for (Near& n : near_) {
+        if (!game::exists(n.p)) continue;
+        for (const Ram& r : fast) {
+            const Vector3 a = game::coords(r.v), b = game::coords(n.p);
+            const float dx = b.x - a.x, dy = b.y - a.y, ahead = dx * r.way.x + dy * r.way.y, aside = std::fabs(dx * r.way.y - dy * r.way.x), in = ahead / std::max(1.f, r.speed);
+            if (r.top >= least && ahead > 0 && aside < 2.5f && std::fabs(b.z - a.z) < 4 && in < soon) soon = in, next = &n;
+        }
+        const int hp = ENTITY::GET_ENTITY_HEALTH(n.p), lost = n.hp - hp;
+        if (lost < 5 && (hp > 0 || n.hp > 0)) { if (hp > n.hp) n.hp = hp; continue; }
+        const Vector3 c = game::coords(n.p);
+        const Ram* by = nullptr;
+        float best = 1e9f;
+        for (const Ram& r : fast) {
+            const float d = game::dist(game::coords(r.v), c);
+            if (r.top >= least && d < best && d < 6.5f + r.top * 0.12f) best = d, by = &r;  // (from its middle: a truck is long; and some frames may have gone by)
+        }
+        const Near was = n;
+        if (std::any_of(done.begin(), done.end(), [&](const auto& e) { return e.first == n.obj; })) {
+            n.hp = hp;
+            continue;
+        }
+        const bool hit = by && (lost >= 5 ? ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE(n.p) != FALSE :
+                                            ENTITY::IS_ENTITY_TOUCHING_ENTITY(n.p, by->v) || (best < 4 && ENTITY::GET_ENTITY_SPEED(n.p) > 3));
+        if (!hit) {  // the game says so some frames after the health is gone
+            if (lost < 5) continue;
+            if (now - n.lostAt > 1) n.lostAt = now;
+            if (now - n.lostAt > 0.25) n.hp = hp, n.lostAt = -100;
+            continue;
+        }
+        n.hp = hp, n.lostAt = -100;
+        done.push_back({n.obj, now});
+        ram(was, *by, hp, now);
+    }
+    if (next) limbs::expect(&next->p, next->obj, now);
+}
 #endif
 
 std::string status() {
@@ -1426,6 +1682,7 @@ void clear() {
 #endif
     gibs::release();
 #if defined(_WIN32) && defined(_MSC_VER)
+    stompsAgain();
     g_asks.store(false);  // the game does it by itself again
     g_silent.store(false);
     if (g_dirty && check()) sendTable(now);  // Unload Kerosene and a reload: there may be no next frame
@@ -1440,6 +1697,7 @@ void tick(double now) {
     static const bool s_unloadHandler = util::onPluginUnload(&clear);
     (void)s_unloadHandler;
     limbs::leave();
+    if (!g_on && g_strikes) stompsAgain();
     if ((!g_on && g_people.empty() && !g_dirty) || !check()) return;
     goreskin::again(now);
     silence(g_on && !g_sounds);
@@ -1449,6 +1707,9 @@ void tick(double now) {
     if (g_on && limbs::on()) cameOff(now);
     if (g_on && g_blades) blades(now);
     if (g_on && g_blasts) blasts(now);
+    stomps(now);
+    if (g_on && g_blades && g_strikes) stabsTheDead(now);
+    if (g_on && g_rams && g_limbs) rams(now);
     if (!g_lame.empty()) lie(now);
     for (size_t i = g_people.size(); i-- > 0;) {
         Person& x = g_people[i];
@@ -1495,11 +1756,14 @@ void settingsRows(ui::Menu& m) {
         .integer("Limbs Come Off After", &g_limbAfter, 1, 20, 1, "%d", "Hits before an arm or a leg comes off; a hand, a foot or the neck takes half as many. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half.")
 #if defined(_WIN32) && defined(_MSC_VER)
         .toggle("A Lost Leg Kills", &g_legsKill, "Whoever loses a leg or a foot dies of it at once. Without this they fall and never get up again, but they live.")
+        .toggle("Vehicles Tear Limbs Off", &g_rams, "Arms and legs come off whoever a fast vehicle hits, yours or any other. The faster it was, the more of them.")
+        .integer("Vehicles: From", &g_ramFrom, 30, 200, 10, "%d km/h", "How fast a vehicle must be to take an arm or a leg off.")
 #endif
         ;
     limbs::settingsRows(m);
     m.toggle("Story Characters", &g_story, "The story's characters get wounds and lose limbs too. While they live, only your shots and your bodyguards' open a wound or take a limb, and a minute after the last hit they're whole again.", [] { if (!g_story) healStory(); })
         .toggle("Blades Open the Belly", &g_blades, "A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. The second stab opens it, or the one that kills. Thrown ones count as well.")
+        .toggle("Strike, Don't Stomp", &g_noStomp, "With a knife, a machete, a hammer or another tool in your hand you strike whoever lies on the ground with it. Without this the game often stomps on them, always when they're dead.")
         .toggle("Blasts Tear Them Open", &g_blasts, "A grenade or any other explosion tears open the belly of whoever it catches, and their insides fly out.")
         .list("What's Inside", &g_inside, {"Everything", "Brain", "Nothing"}, "What fills an open wound: brain, kidneys, muscle and guts, only the brain, or nothing.", [] { for (Person& x : g_people) undress(x); })
         .toggle("Flesh Flies", &g_spray, "Flesh and blood fly out where a bullet hits, more of it when a wound opens.")

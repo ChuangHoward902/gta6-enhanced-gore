@@ -60,7 +60,6 @@ void run() {
             own::panel::start();
         }
         game::learnRotationUnits();
-        game::trackAim(now);
         npchealth::tick(now);
         wounds::tick(now);
         vspawn::tickLate(now);

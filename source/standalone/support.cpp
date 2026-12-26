@@ -434,14 +434,13 @@ void coneAim(AimInfo* info) {
     const float cosLimit = std::cos(kAimConeDeg * 0.01745329252f);
     float bestDist = kAimRange;
     Entity best;
-    for (const Ped& p : nearbyPeds(kAimRange, 64)) {
-        if (p == self || !aimPedOk(p)) continue;
+    std::vector<Ped> all;
+    nearbyNamed(&all);
+    for (const Ped& p : all) {
         const Vector3 q = coords(p), v = vec(q.x - cam.x, q.y - cam.y, q.z - cam.z);
         const float len = std::sqrt(dot(v, v));
         if (len < 0.2f || len > kAimRange) continue;
-        const float c = std::max(-1.f, std::min(1.f, dot(v, fwd) / len));
-        if (!info->nearestPed.valid() || len < info->nearestDist) info->nearestPed = p, info->nearestDist = len, info->nearestAngle = std::acos(c) * 57.295779513f;
-        if (c >= cosLimit && len < bestDist) best = p, bestDist = len;
+        if (dot(v, fwd) / len >= cosLimit && len < bestDist && p != self && !limbs::is(p) && aimPedOk(p)) best = p, bestDist = len;
     }
     info->conePed = best;
     info->cone = best.valid() ? TRUE : FALSE;
@@ -522,8 +521,29 @@ std::vector<Ped> nearbyPeds(float radius, int max) {
         if (int(out.size()) >= max || e == self) return;
         for (const Ped& o : out)
             if (o == e) return;
-        if (!ENTITY::DOES_ENTITY_EXIST(e) || !ENTITY::IS_ENTITY_A_PED(e) || PED::IS_PED_A_PLAYER(e) || limbs::is(e)) return;
-        if (dist(coords(e), c) <= radius) out.push_back(e);
+        if (dist(coords(e), c) > radius) return;  // (first: for most that is all there is to ask)
+        if (ENTITY::DOES_ENTITY_EXIST(e) && ENTITY::IS_ENTITY_A_PED(e) && !PED::IS_PED_A_PLAYER(e) && !limbs::is(e)) out.push_back(e);
+    });
+    return out;
+}
+void nearbyNamed(std::vector<Ped>* out) {
+    out->clear();
+    const Ped self = me();
+    if (!self.valid() || !nativeOk(kNearbyPeds)) return;
+    scanManaged([&](Any buf) { PED::GET_PED_NEARBY_PEDS(self, buf, -1); }, [&](const Entity& e) {
+        if (e != self && std::find(out->begin(), out->end(), e) == out->end()) out->push_back(e);
+        return true;
+    });
+}
+std::vector<Vehicle> nearbyFast(float radius, int max, float speed) {
+    std::vector<Vehicle> out;
+    const Ped self = me();
+    if (!self.valid() || !nativeOk(0x05DEF27D30079634ull)) return out;
+    const Vector3 c = coords(self);
+    scanManaged([&](Any buf) { PED::GET_PED_NEARBY_VEHICLES(self, buf); }, [&](const Entity& e) {
+        if (int(out.size()) < max && ENTITY::GET_ENTITY_SPEED(e) >= speed && ENTITY::DOES_ENTITY_EXIST(e) && ENTITY::IS_ENTITY_A_VEHICLE(e) && dist(coords(e), c) <= radius &&
+            std::find(out.begin(), out.end(), e) == out.end()) out.push_back(e);
+        return true;
     });
     return out;
 }

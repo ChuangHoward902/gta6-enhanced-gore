@@ -381,7 +381,9 @@ void tick(double now) {
     static double next = 0;
     if (g_saveAt > 0 && now >= g_saveAt) save();
     if (now < next || g_saveAt > 0) return;
-    next = now + 2;
+    DWORD whose = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &whose);
+    next = now + (whose == GetCurrentProcessId() ? 10 : 2);  // (who changes it is in another window)
     const FILETIME t = written();
     if ((t.dwLowDateTime || t.dwHighDateTime) && CompareFileTime(&t, &g_seen)) read(false);
 }

@@ -50,9 +50,12 @@ void tick(double now) {
     if (g_index <= 0 || now < next) return;
     next = now + 0.3;
     g_people.erase(std::remove_if(g_people.begin(), g_people.end(), [](const Tough& t) { return !game::exists(t.p); }), g_people.end());
-    for (const Ped& p : game::nearbyPeds(80.f, 128)) {
-        if (std::any_of(g_people.begin(), g_people.end(), [&p](const Tough& t) { return t.p == p; })) continue;
-        if (!PED::IS_PED_HUMAN(p) || ENTITY::GET_ENTITY_HEALTH(p) <= kDown || bodyguards::isBodyguard(p) || wardrobe::isStoryCharacter(p)) continue;
+    static std::vector<Ped> all;
+    game::nearbyNamed(&all);
+    const Vector3 me = game::coords(game::me());
+    for (const Ped& p : all) {
+        if (std::any_of(g_people.begin(), g_people.end(), [&p](const Tough& t) { return t.p == p; }) || game::dist(game::coords(p), me) > 80.f) continue;
+        if (!game::isPed(p) || PED::IS_PED_A_PLAYER(p) || limbs::is(p) || !PED::IS_PED_HUMAN(p) || ENTITY::GET_ENTITY_HEALTH(p) <= kDown || bodyguards::isBodyguard(p) || wardrobe::isStoryCharacter(p)) continue;
         Tough t;
         t.p = p, t.own = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
         if (t.own <= 0) continue;

@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.4.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.1/EnhancedGore-1.4.1.zip)** (457 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.4.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.2/EnhancedGore-1.4.2.zip)** (459 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -105,6 +105,12 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 
 ## Changes
 
+**1.4.2**
+
+- Fixed regular frame spikes while people are near. The mod looked at everybody around you at once, five times a second. Now it looks at a few of them in every frame
+- Takes less time while you hold a blade, and while fast vehicles are around
+- What the game cannot make ready at the moment is no longer tried again without a pause
+
 **1.4.1**
 
 - Works on VISE as well, tested on LarpMoreBetter. There the file goes into the `plugins` folder
@@ -181,7 +187,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.4.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.1/EnhancedGore-1.4.1.zip)**（457 KB）：外掛、簡短說明和授權條款。
+**[EnhancedGore-1.4.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.2/EnhancedGore-1.4.2.zip)**（459 KB）：外掛、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -258,6 +264,12 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.4.2**
+
+- 修好附近有人時規律的卡頓。以前模組每秒五次、一次看完所有人，現在改成每一幀只看幾個
+- 手上拿刀、附近有快車時，模組花的時間變少
+- 遊戲當下做不出來的東西，不再一直重試
 
 **1.4.1**
 

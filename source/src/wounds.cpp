@@ -213,7 +213,7 @@ Ped pedOf(uint64_t obj) {
         static Entity all[1024];
         const int n = std::min(list(VH_WORLD_PEDS, all, int(std::size(all))), int(std::size(all)));
         for (int i = 0; i < n; ++i)
-            if (metaped::pedObject(all[i]) == obj) return all[i];
+            if (metaped::objectOf(all[i]) == obj) return all[i];
         return Ped{};
     }
     for (const Ped& p : game::nearbyPeds(150.f, 256))
@@ -229,11 +229,43 @@ std::vector<Ped> around(const std::vector<Vector3>& places, float radius) {
     const Ped me = game::me();
     std::vector<Ped> out;
     for (int i = 0; i < n; ++i) {
-        if (all[i] == me || !game::exists(all[i])) continue;
         const Vector3 c = game::coords(all[i]);
-        if (std::any_of(places.begin(), places.end(), [&](const Vector3& p) { return game::dist(p, c) <= radius; }) && !limbs::is(all[i])) out.push_back(all[i]);
+        if (std::any_of(places.begin(), places.end(), [&](const Vector3& p) { return game::dist(p, c) <= radius; }) && all[i] != me && game::exists(all[i]) && !limbs::is(all[i])) out.push_back(all[i]);
     }
     return out;
+}
+// Who is about you, a few of them looked at in every frame and all of them every fifth of a second: asked about in one frame they were a spike in the
+// frame times, five times a second (gta6-mods.fr, 2026-12-26). So where they are and what health they have may be that old.
+struct Soul { Ped p; uint64_t obj = 0; Vector3 at{}; int hp = 0; uint32_t round = 0; };
+std::vector<Soul> g_souls;
+constexpr double kRound = 0.2;
+// How many of so many to look at in this frame, for all of them to have been looked at in a round. from: when it began, last: when the frame before was.
+size_t share(size_t n, double now, double* last) {
+    const double dt = std::min(kRound, std::max(0.0, now - *last));
+    *last = now;
+    return std::min(n, size_t(std::ceil(double(n) * dt / kRound)));
+}
+void souls(double now) {
+    static std::vector<Ped> all;
+    static size_t next = 0;
+    static uint32_t round = 0;
+    static double began = -1, last = 0;
+    if (next >= all.size() && now - began >= kRound) {
+        g_souls.erase(std::remove_if(g_souls.begin(), g_souls.end(), [](const Soul& s) { return s.round != round; }), g_souls.end());
+        game::nearbyNamed(&all);
+        next = 0, ++round, began = now;
+    }
+    const Vector3 me = game::coords(game::me());
+    for (size_t k = share(all.size(), now, &last); k > 0 && next < all.size(); --k) {
+        const Ped p = all[next++];
+        const Vector3 at = game::coords(p);
+        if (game::dist(at, me) > 100.f || !ENTITY::DOES_ENTITY_EXIST(p) || !ENTITY::IS_ENTITY_A_PED(p) || PED::IS_PED_A_PLAYER(p) || limbs::is(p)) continue;
+        const uint64_t obj = metaped::objectOf(p);
+        if (!obj) continue;
+        auto s = std::find_if(g_souls.begin(), g_souls.end(), [obj](const Soul& e) { return e.obj == obj; });
+        if (s == g_souls.end()) s = g_souls.insert(g_souls.end(), Soul{});
+        *s = Soul{p, obj, at, ENTITY::GET_ENTITY_HEALTH(p), round};
+    }
 }
 // Who somebody is here; kNobody: they never have wounds.
 enum Who { kNobody, kStreet, kStory };
@@ -1164,7 +1196,7 @@ void limbHit(uint64_t obj, const Ped& p, uint64_t shooter, const bodyshape::Body
         const Vector3 c = game::coords(who);
         way = wound::unit(at.world - Vec{c.x, c.y, c.z}, way);
     }
-    if (!limb) s->head = at.world, s->out = way, s->headAt = now;
+    if (!limb) s->head = at.world, s->out = way, s->headAt = now, s->lookAt = std::min(s->lookAt, now + 0.05);
     else knocked(obj, way, now);
     const int first = limb > 1 ? limb - limb % 3 : limb, last = limb > 1 ? first + 2 : limb;  // all that hit this arm or leg counts, wherever it did
     float strong = 0;
@@ -1298,12 +1330,14 @@ void asked(double now) {
 void heads(double now) {
     for (size_t i = g_struck.size(); i-- > 0;) {
         Struck& s = g_struck[i];
+        const bool headHit = !s.headless && now - s.headAt <= 1.5;
+        if (now - s.at <= kStruckFor && now < s.lookAt) continue;
         if (now - s.at > kStruckFor || !game::exists(s.ped)) {
             g_struck.erase(g_struck.begin() + long(i));
             continue;
         }
-        if (s.headless || now - s.headAt > 1.5 || now < s.lookAt) continue;
-        s.lookAt = now + 0.05;
+        s.lookAt = now + (headHit ? 0.05 : 0.25);
+        if (!headHit) continue;
         if (hasHead(s.ped)) continue;
         s.headless = true;
         burst(s.ped, s.head, s.out, kHead);
@@ -1387,13 +1421,17 @@ void blades(double now) {
     static int times = 0;  // NPC Health set lower takes health from everybody at once: that's no stab
     if (times != *npchealth::index()) times = *npchealth::index(), before.clear();
     std::vector<Seen> seen;
-    for (const Ped& p : game::nearbyPeds(held ? 4.f : 30.f, 32)) {
-        const uint64_t obj = metaped::pedObject(p);
-        if (!obj || p == me) continue;
+    const Vector3 here = game::coords(me);
+    const float reach = held ? 4.f : 30.f;
+    for (const Soul& s : g_souls) {
+        const Ped& p = s.p;
+        const uint64_t obj = s.obj;
+        if (game::dist(s.at, here) > reach + 3) continue;  // (they may have come nearer since)
         const int hp = ENTITY::GET_ENTITY_HEALTH(p);
         seen.push_back({obj, hp});
         const auto was = std::find_if(before.begin(), before.end(), [obj](const Seen& s) { return s.obj == obj; });
         if (was == before.end() || was->hp - hp < std::min(kLeast, was->hp) || was->hp <= 0 || now - stabAt < 0.15) continue;
+        if (metaped::pedObject(p) != obj || game::dist(game::coords(p), here) > reach) continue;
         const bool yours = ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, me, TRUE, FALSE) != FALSE;
         const bool fighting = PED::IS_PED_IN_MELEE_COMBAT(me) && PED::GET_MELEE_TARGET_FOR_PED(me) == p;
         const int most = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
@@ -1417,30 +1455,21 @@ void blades(double now) {
 constexpr float kBlastReach = 7.f;   // metres
 constexpr int kBlastOpens = 40;      // health it costs to be torn open; less makes it deeper
 void blasts(double now) {
-    struct Had { uint64_t obj; int hp; };
-    static std::vector<Had> had;
+    static std::vector<Soul> had;       // what everybody had when it went off
     static std::vector<uint64_t> done;  // each once a blast
-    static double look = 0, until = 0;
+    static double until = 0;
     const Vector3 me = game::coords(game::me());
     if (FIRE::IS_EXPLOSION_IN_SPHERE(-1, me, 120.f)) {
-        if (now >= until) done.clear();
+        if (now >= until) done.clear(), had = g_souls;
         until = now + 0.5;
     }
-    if (now >= until) {  // what everybody has, for when one goes off
-        if (now < look) return;
-        look = now + 0.2;
-        had.clear();
-        for (const Ped& p : game::nearbyPeds(100.f, 128))
-            if (const uint64_t obj = metaped::pedObject(p)) had.push_back({obj, ENTITY::GET_ENTITY_HEALTH(p)});
-        return;
-    }
-    for (const Ped& p : game::nearbyPeds(100.f, 128)) {
-        const uint64_t obj = metaped::pedObject(p);
-        const auto was = std::find_if(had.begin(), had.end(), [obj](const Had& h) { return h.obj == obj; });
-        if (!obj || was == had.end() || std::find(done.begin(), done.end(), obj) != done.end()) continue;
-        const int hp = ENTITY::GET_ENTITY_HEALTH(p), lost = was->hp - hp;
-        const Vector3 at = game::coords(p);
-        if (lost <= 0 || !FIRE::IS_EXPLOSION_IN_SPHERE(-1, at, kBlastReach)) continue;
+    if (now >= until) return;
+    for (const Soul& was : had) {
+        const Ped& p = was.p;
+        const uint64_t obj = was.obj;
+        if (std::find(done.begin(), done.end(), obj) != done.end()) continue;
+        const int hp = ENTITY::GET_ENTITY_HEALTH(p), lost = was.hp - hp;
+        if (lost <= 0 || metaped::pedObject(p) != obj || limbs::is(p) || !FIRE::IS_EXPLOSION_IN_SPHERE(-1, game::coords(p), kBlastReach)) continue;
         done.push_back(obj);
         const bool dead = hp <= 0 || ENTITY::IS_ENTITY_DEAD(p), torn = dead || lost >= kBlastOpens;
         const bool yours = ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, game::me(), TRUE, FALSE) != FALSE;
@@ -1560,7 +1589,7 @@ void stabsTheDead(double now) {
 // ---- vehicles ----------------------------------------------------------------------------------------
 // Somebody loses health with a fast vehicle at them that the game says did it: arms and legs come off, more of them the faster it was. What it did just before
 // counts, for the hit slows it down. The dead lose no health: for them it's enough that it runs into them.
-struct Ram { Vehicle v; Vec way; float speed = 0, top = 0; double topAt = 0; bool yours = false; };
+struct Ram { Vehicle v; Vec way; float speed = 0, top = 0; double topAt = 0; bool yours = false; Vector3 at{}; };
 struct Near { Ped p; uint64_t obj = 0; int hp = 0; double lostAt = -100; };
 void ram(const Near& n, const Ram& r, int hp, double now) {
     const uint64_t obj = n.obj;
@@ -1603,7 +1632,9 @@ void rams(double now) {
     static std::vector<Ram> fast;
     static std::vector<Near> near_;
     static std::vector<std::pair<uint64_t, double>> done;  // each once a crash
-    static double look = 0;
+    static std::vector<Entity> all;  // everybody there is, dead or alive, looked at a few in a frame
+    static size_t nextOne = 0;
+    static double look = 0, last = 0;
     const float least = float(g_ramFrom) / 3.6f;
     if (now >= look) {
         look = now + 0.2;
@@ -1617,24 +1648,35 @@ void rams(double now) {
             fast.push_back(old != was.end() ? *old : Ram{v, {}, speed, speed, now, yours});
         };
         if (game::exists(mine)) add(mine, true);
-        if (!fast.empty()) limbs::expect(nullptr, 0, now);
-        for (const Vehicle& v : game::nearbyVehicles(80.f, 32))
+        if (!fast.empty()) limbs::expect(nullptr, 0, now);  // (yours: somebody else's has nothing made ready before somebody is in its way)
+        for (const Vehicle& v : game::nearbyFast(80.f, 32, least))
             if (!(v == mine)) add(v, false);
-        std::vector<Near> before;
-        before.swap(near_);
-        if (!fast.empty()) {
-            std::vector<Vector3> where;
-            for (const Ram& r : fast) where.push_back(game::coords(r.v));
-            for (const Ped& p : around(where, kLook)) {
-                if (PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) continue;
-                const uint64_t obj = metaped::pedObject(p);
-                const auto old = std::find_if(before.begin(), before.end(), [obj](const Near& n) { return n.obj == obj; });
-                if (obj) near_.push_back(old != before.end() ? *old : Near{p, obj, ENTITY::GET_ENTITY_HEALTH(p)});
-            }
-        }
+        for (const Ram& r : was)  // slower now, but not for long
+            if (std::none_of(fast.begin(), fast.end(), [&r](const Ram& f) { return f.v == r.v; }) && game::exists(r.v) && (r.yours || game::dist(game::coords(r.v), game::coords(game::me())) < 90.f)) add(r.v, r.yours);
+        near_.erase(std::remove_if(near_.begin(), near_.end(), [&](const Near& n) {
+            const Vector3 c = game::coords(n.p);
+            return !game::exists(n.p) || std::none_of(fast.begin(), fast.end(), [&](const Ram& r) { return game::dist(game::coords(r.v), c) <= kLook + 5; });
+        }), near_.end());
         done.erase(std::remove_if(done.begin(), done.end(), [now](const auto& e) { return now - e.second > 1.5; }), done.end());
     }
-    if (fast.empty() || near_.empty()) return;
+    if (fast.empty()) return void((all.clear(), nextOne = 0, last = now));
+    if (nextOne >= all.size()) {
+        const ListFn list = listAll();
+        all.resize(1024);
+        if (list) all.resize(size_t(std::max(0, std::min(list(VH_WORLD_PEDS, all.data(), int(all.size())), int(all.size())))));
+        else all.clear(), game::nearbyNamed(&all);
+        nextOne = 0;
+    }
+    for (Ram& r : fast) r.at = game::coords(r.v);  // (asked once a frame)
+    for (size_t k = share(all.size(), now, &last); k > 0 && nextOne < all.size(); --k) {
+        const Ped p = all[nextOne++];
+        const Vector3 c = game::coords(p);
+        if (std::none_of(fast.begin(), fast.end(), [&](const Ram& r) { return game::dist(r.at, c) <= kLook; })) continue;
+        const uint64_t obj = metaped::pedObject(p);
+        if (!obj || p == game::me() || limbs::is(p) || std::any_of(near_.begin(), near_.end(), [obj](const Near& n) { return n.obj == obj; }) || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) continue;
+        near_.push_back(Near{p, obj, ENTITY::GET_ENTITY_HEALTH(p)});
+    }
+    if (near_.empty()) return;
     for (size_t i = fast.size(); i-- > 0;) {
         Ram& r = fast[i];
         if (!game::exists(r.v)) {
@@ -1648,19 +1690,19 @@ void rams(double now) {
     const Near* next = nullptr;  // who is hit next: in the way of one, and at most a second off
     float soon = 1.f;
     for (Near& n : near_) {
-        if (!game::exists(n.p)) continue;
+        const Vector3 c = game::coords(n.p);
         for (const Ram& r : fast) {
-            const Vector3 a = game::coords(r.v), b = game::coords(n.p);
+            const Vector3 &a = r.at, &b = c;
             const float dx = b.x - a.x, dy = b.y - a.y, ahead = dx * r.way.x + dy * r.way.y, aside = std::fabs(dx * r.way.y - dy * r.way.x), in = ahead / std::max(1.f, r.speed);
             if (r.top >= least && ahead > 0 && aside < 2.5f && std::fabs(b.z - a.z) < 4 && in < soon) soon = in, next = &n;
         }
         const int hp = ENTITY::GET_ENTITY_HEALTH(n.p), lost = n.hp - hp;
         if (lost < 5 && (hp > 0 || n.hp > 0)) { if (hp > n.hp) n.hp = hp; continue; }
-        const Vector3 c = game::coords(n.p);
+        if (!game::exists(n.p)) continue;
         const Ram* by = nullptr;
         float best = 1e9f;
         for (const Ram& r : fast) {
-            const float d = game::dist(game::coords(r.v), c);
+            const float d = game::dist(r.at, c);
             if (r.top >= least && d < best && d < 6.5f + r.top * 0.12f) best = d, by = &r;  // (from its middle: a truck is long; and some frames may have gone by)
         }
         const Near was = n;
@@ -1740,6 +1782,7 @@ void tick(double now) {
     if (g_on && limbs::on()) cameOff(now);
     if (g_on && g_blades) blades(now);
     if (g_on && g_blasts) blasts(now);
+    if (g_on && (g_blades || g_blasts)) souls(now);  // (after the blasts: what they had before one)
     stomps(now);
     if (g_on && g_blades && g_strikes) stabsTheDead(now);
     if (g_on && g_rams && g_limbs) rams(now);

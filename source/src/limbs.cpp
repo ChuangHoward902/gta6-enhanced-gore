@@ -748,8 +748,15 @@ Vector3 below() {                   // where they wait: near enough to be kept b
     v.z -= 8;
     return v;
 }
+// What the game can't make now isn't asked for again at once: every try costs a frame something.
+struct Later {
+    double at = 0, wait = 0;
+    void failed() { wait = std::min(60.0, std::max(1.0, wait * 2)), at = util::now() + wait; }
+    void went() { wait = at = 0; }
+} g_stockLater, g_bonesLater;
 void stock(bool woman) {  // worker fiber
     const int era = g_era;
+    g_stockLater.failed();
     const uint64_t key = util::modelKey(kStandIn[woman]);
     if (!game::loadModel(key, 5000)) return;
     Ped p;
@@ -785,6 +792,7 @@ void stock(bool woman) {  // worker fiber
         if (on) s.cut[i] = made3[size_t(i)];
         else game::deleteEntity(made3[size_t(i)]);
     }
+    g_stockLater.went();
     if (era != g_era) return remove(s.p, s.obj, s.cut);
     ENTITY::SET_ENTITY_VISIBLE(s.p, TRUE);  // the game draws somebody only some frames after they're shown: so it's shown now, and nothing of it is drawn
     g_spares.push_back(s);
@@ -793,6 +801,7 @@ void stockBones(int n) {  // worker fiber
     const int era = g_era;
     const uint64_t mesh = util::modelKey(gibs::kObject);
     std::vector<Object> all;
+    g_bonesLater.failed();
     if (!gibs::ready() || wounds::spare() < 40 || !game::loadModel(mesh, 3000)) return;
     game::createObjects(std::vector<uint64_t>(size_t(n), mesh), below(), &all);
     game::releaseModel(mesh);
@@ -801,13 +810,14 @@ void stockBones(int n) {  // worker fiber
         ENTITY::SET_ENTITY_COLLISION(o, FALSE, FALSE, FALSE);
         bool on = false;
         for (int k = 0; k < 20 && !on; ++k) { on = gibs::wear(o, gibs::BoneLong); if (!on) WAIT(0); }
+        if (on) g_bonesLater.went();
         if (on && era == g_era) g_ready.push_back(o);
         else game::deleteEntity(o);
     }
 }
 // Whom you aim at, and whom you aimed at before: the first is most likely hit next. low: at a thigh or the neck.
 double g_fastAt = -100;  // when you last drove fast enough to take limbs off
-struct Want { Ped p; uint64_t obj = 0; bool woman = false, low = false; double at = 0; };
+struct Want { Ped p; uint64_t obj = 0; bool woman = false, low = false; double at = 0, later = 0; };
 std::vector<Want> g_want;
 bool womanOf(const Ped& p) {
     const char body = wearlook::bodyOf(game::modelOf(p));
@@ -836,7 +846,7 @@ void lookAhead(double now) {
     if (now - gunAt > 0.3 || now < gunAt) gunAt = now, gun = wounds::takesLimbs(engine::weapon::held(toHandle(me))) != 0;
     if (!gun) return;
     Entity e = game::aimedEntity();  // right under the crosshair, dead or not; else whoever game::trackAim found near it
-    if (!e.valid() && (PLAYER::IS_PLAYER_FREE_AIMING(game::player()) || PED::IS_PED_SHOOTING(me))) e = game::lastAim().ped;
+    if (!e.valid() && (PLAYER::IS_PLAYER_FREE_AIMING(game::player()) || PED::IS_PED_SHOOTING(me))) game::trackAim(now), e = game::lastAim().ped;
     if (!e.valid() || !game::isPed(e) || is(e)) return;
     const Ped p = e;
     if (!wanted(p, metaped::pedObject(p), now)) return;
@@ -853,6 +863,8 @@ void dressAhead(double now) {
         if (s.dress != kPutsOn && s.dress != kTakesOff) continue;
         std::vector<metaped::Component> look;
         if (now - s.since > 1.5 || !metaped::look(s.p, &look)) {
+            for (Want& w : g_want)
+                if (w.obj == s.asObj) w.later = now + 5;  // it won't go on: not over and over while you aim at them
             s.dress = kPlain, s.asObj = 0;
             continue;
         }
@@ -881,7 +893,7 @@ void dressAhead(double now) {
                 if (s.woman != w.woman || std::any_of(g_want.begin(), g_want.end(), [&](const Want& x) { return has(s, x); })) continue;
                 if (!best || (s.dress == kPlain) > (best->dress == kPlain) || ((s.dress == kPlain) == (best->dress == kPlain) && s.wanted < best->wanted)) best = &s;
             }
-            if (there || !best) continue;
+            if (there || !best || now < w.later) continue;
             next = now + 0.05;
             best->dress = kPlain, best->asObj = 0;
             if (!metaped::look(best->p, &best->before) || !metaped::copyLook(w.p, best->p)) return void(next = now + 0.5);
@@ -921,12 +933,12 @@ void keepReady(double now) {
         g_ready.erase(g_ready.begin() + long(i));
     }
     if (!wanted || jobs::queued() > 0) return;
-    if (g_bones > 0 && !g_boning && int(g_ready.size()) < kReady && gibs::ready()) {
+    if (g_bones > 0 && !g_boning && int(g_ready.size()) < kReady && gibs::ready() && now >= g_bonesLater.at) {
         g_boning = true;
         if (!jobs::post("Enhanced Gore", [] { stockBones(kReady - int(g_ready.size())); g_boning = false; })) g_boning = false;
         return;
     }
-    if (g_making || !g_on || !bodyshape::holdsCopies()) return;
+    if (g_making || !g_on || !bodyshape::holdsCopies() || now < g_stockLater.at) return;
     if (now - g_lostAt < 0.5 && have[0] && have[1]) return;  // the game makes or dresses one person at a time: who loses the next one goes first
     for (const Limb& l : g_limbs)
         if (l.state == kDresses) return;  // that goes first: the game makes one person at a time

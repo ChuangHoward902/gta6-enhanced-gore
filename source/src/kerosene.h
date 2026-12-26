@@ -146,6 +146,8 @@ void trackAim(double now);                     // every frame: remembers the las
 Ped recentAimedPed(double maxAge);             // the ped you're aiming at, or aimed at within maxAge seconds
 std::vector<Ped> nearbyPeds(float radius, int max);
 std::vector<Vehicle> nearbyVehicles(float radius, int max);
+void nearbyNamed(std::vector<Ped>* out);       // the game's list of who is about you as it is: nothing is asked about any of them
+std::vector<Vehicle> nearbyFast(float radius, int max, float speed);  // vehicles at that speed (m/s) or more
 std::vector<Ped> pedsNear(const Ped& who, int max);           // that ped's own nearby list (not you, no players)
 std::vector<Vehicle> vehiclesNear(const Ped& who, int max);   // the vehicles in that ped's nearby list (not yours)
 
@@ -967,6 +969,7 @@ struct RawPiece { uint32_t item = 0, cat = 0; uint64_t def = 0, rec = 0; uint8_t
 bool rawPieces(const Ped& p, std::vector<RawPiece>* out, std::string* why = nullptr);
 bool removeItem(const Ped& p, uint32_t item, std::string* why = nullptr);  // one piece off by its item (RemoveMetaPedItem), any ped
 int bodyGender(const Ped& p);              // the gender value the game builds this body's item keys with (-1 unknown)
+uint64_t objectOf(const Ped& p);           // the same for somebody the game has just named: its natives aren't asked whether they exist
 uint64_t pedObject(const Ped& p);          // the ped's object (CPed*) from its reference; 0 when unknown (Body Shape)
 struct Drawn { uint32_t category = 0; uint64_t files[3] = {}; };  // files of models (gibs::models), finer and coarser ones, 0 for none
 int drawn(uint64_t ped, Drawn* out, int most);  // what the game draws somebody (their object) from now; how many

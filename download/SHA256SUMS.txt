@@ -1,2 +1,2 @@
-7905c5be4aa981286818e1a78c366bb2be6fe4973563fe9839999d88c626813d  EnhancedGore-1.4.2.zip
-2db12f40d7f30eacdbca5a219b6e522a26853eda65312c2a657d59efdc2e9d6f  mods/EnhancedGore.asi (in the zip)
+96f4ebc2249fc0a6e68698986c9075b497d41326ef44e101211bf02c0e914bb4  EnhancedGore-1.4.3.zip
+e4bc8cee49860d8052e0dbf094d94504a3dcfd446baa9ee04c69f01b683d7b66  mods/EnhancedGore.asi (in the zip)

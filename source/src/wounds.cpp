@@ -208,7 +208,52 @@ ListFn listAll() {  // ViceHook 0.14.0: all people, the dead as well
     }();
     return list;
 }
+// ViceHook's list costs it nothing, but another loader's own ViceHook.dll may need 50 to 100 ms for one: with VISE every bullet that hit somebody new, a car or a
+// wall was a hitch, and a fast car five of them a second (GitHub, issue 2). So the game is asked itself: its pool of people, and its routine that says by
+// which 16 bytes a script knows one of its objects.
+constexpr uint32_t kNameOf = 0x002A6520, kPeople = 0x0ABB6918;
+constexpr uint8_t kNameOfBytes[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x38, 0xC5, 0xF8, 0x57, 0xC0, 0x48, 0x89, 0xD6, 0x48, 0x89, 0xCF, 0xC5, 0xF8, 0x29, 0x44, 0x24, 0x20, 0x41, 0x83, 0xF8, 0x02};
+struct Pool { uintptr_t first = 0; uint32_t size = 0, most = 0; uintptr_t slots = 0; };
+bool peoplesPool(Pool* p) {
+    static int ok = 0;  // 1 the routine is where this build has it, -1 it isn't
+    uint8_t is[sizeof kNameOfBytes] = {};
+    if (!ok) ok = peek(g_base + kNameOf, is, sizeof is) && !memcmp(is, kNameOfBytes, sizeof is) ? 1 : -1;
+    uintptr_t pool = 0;
+    return ok > 0 && rd(g_base + kPeople, pool) && rd(pool, p->first) && rd(pool + 8, p->size) && rd(pool + 0xC, p->most) && rd(pool + 0x28, p->slots) && p->first && p->size && p->most && p->most <= 16384;
+}
+bool nameOf(uint64_t obj, Entity* out) {
+    alignas(16) uint64_t name[2] = {};
+    __try {
+        reinterpret_cast<void (*)(uint64_t, void*, int)>(g_base + kNameOf)(obj, name, 2);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+    out->a = name[0], out->b = name[1];
+    return out->valid() && metaped::objectOf(*out) == obj;
+}
+constexpr uint32_t kLives = 0x1FFFF;  // the lower bits of a pool's slot that is in use; of a free one they say which is free next
+bool lives(const Pool& p, uint32_t i) {
+    uint32_t slot = 0;
+    return i < p.most && rd(p.slots + size_t(i) * 4, slot) && (slot & kLives) == kLives;
+}
+// All people, the dead as well, as ViceHook's list has them.
+int listPeople(Entity* out, int most) {
+    Pool pool;
+    if (!peoplesPool(&pool)) {
+        const ListFn list = listAll();
+        return list ? std::min(list(VH_WORLD_PEDS, out, most), most) : -1;
+    }
+    int n = 0;
+    for (uint32_t i = 0; i < pool.most && n < most; ++i)
+        if (lives(pool, i) && nameOf(pool.first + size_t(pool.size) * i, &out[n])) ++n;
+    return n;
+}
 Ped pedOf(uint64_t obj) {
+    if (Pool pool; peoplesPool(&pool)) {  // a bullet hits cars and walls as well: they aren't in it
+        const uint64_t at = obj - pool.first;
+        Ped p;
+        return obj >= pool.first && at % pool.size == 0 && at / pool.size < pool.most && lives(pool, uint32_t(at / pool.size)) && nameOf(obj, &p) ? p : Ped{};
+    }
     if (const ListFn list = listAll()) {
         static Entity all[1024];
         const int n = std::min(list(VH_WORLD_PEDS, all, int(std::size(all))), int(std::size(all)));
@@ -223,9 +268,8 @@ Ped pedOf(uint64_t obj) {
 // Whoever is near one of these places, dead or alive (the game's own list of those near somebody, nearbyPeds, has nobody who is dead).
 std::vector<Ped> around(const std::vector<Vector3>& places, float radius) {
     static Entity all[1024];
-    const ListFn list = listAll();
-    if (!list) return game::nearbyPeds(100.f, 256);
-    const int n = std::min(list(VH_WORLD_PEDS, all, int(std::size(all))), int(std::size(all)));
+    const int n = listPeople(all, int(std::size(all)));
+    if (n < 0) return game::nearbyPeds(100.f, 256);
     const Ped me = game::me();
     std::vector<Ped> out;
     for (int i = 0; i < n; ++i) {
@@ -1661,9 +1705,9 @@ void rams(double now) {
     }
     if (fast.empty()) return void((all.clear(), nextOne = 0, last = now));
     if (nextOne >= all.size()) {
-        const ListFn list = listAll();
         all.resize(1024);
-        if (list) all.resize(size_t(std::max(0, std::min(list(VH_WORLD_PEDS, all.data(), int(all.size())), int(all.size())))));
+        const int n = listPeople(all.data(), int(all.size()));
+        if (n >= 0) all.resize(size_t(n));
         else all.clear(), game::nearbyNamed(&all);
         nextOne = 0;
     }

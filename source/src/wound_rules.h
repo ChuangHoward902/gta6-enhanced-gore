@@ -56,8 +56,9 @@ struct Dent { Vec at, in; float r = 0, d = 0, flat = 0; };
 // it, in pistol hits. any: that very part; strong: what strong guns did to the whole arm or leg it belongs to. after: how many of a strong gun's an arm or a
 // leg takes. A hand, a foot or a neck comes off by any gun's, and by less than half as many: with 1 and 2 by one bullet. A head that is shot itself bursts by two of a strong gun's or four of any,
 // whatever was chosen: that is about what flies off.
-inline bool comesOff(int part, float strong, float any, int after) {
-    if (part <= 0) return strong >= 2.f || any >= 4.f;
+// dead: whoever was dead before this hit. Their head bursts by one of any gun.
+inline bool comesOff(int part, float strong, float any, int after, bool dead = false) {
+    if (part <= 0) return dead || strong >= 2.f || any >= 4.f;
     return strong >= float(after) || ((part == 1 || part % 3 == 0) && any >= float(after) * 0.44f);
 }
 struct Wound {

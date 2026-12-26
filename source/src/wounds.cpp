@@ -539,6 +539,7 @@ struct Struck {
     uint64_t obj = 0;
     Ped ped;
     float hits[kLimbs] = {}, strong[kLimbs] = {};  // in pistol hits
+    double deadAt = 0;  // when a hit first found them dead
     double at = 0, headAt = -100, neckAt = -100, lookAt = 0;  // (hits on the head and on the neck)
     bool headless = false;
     Vec head, out;  // where the head was hit last, and which way that faces
@@ -1245,7 +1246,16 @@ void limbHit(uint64_t obj, const Ped& p, uint64_t shooter, const bodyshape::Body
     const int first = limb > 1 ? limb - limb % 3 : limb, last = limb > 1 ? first + 2 : limb;  // all that hit this arm or leg counts, wherever it did
     float strong = 0;
     for (int i = first; i <= last; ++i) strong += s->strong[i];
-    if (!wound::comesOff(limb, strong, s->hits[limb], g_limbAfter)) return;
+    // The hit that kills finds them dead by now as well. So what counts is the health they had when they were last looked at (souls comes after the hits),
+    // or that an earlier hit found them dead.
+    bool before = false;
+    if (ENTITY::IS_ENTITY_DEAD(p)) {
+        before = !at.limb && s->deadAt > 0 && now - s->deadAt > 0.1;
+        for (const Soul& e : g_souls)
+            if (!at.limb && e.obj == obj) before |= e.hp <= 0;
+        if (s->deadAt <= 0) s->deadAt = now;
+    }
+    if (!wound::comesOff(limb, strong, s->hits[limb], g_limbAfter, before)) return;
     if (limb > 1 ? (offOf(obj) >> limb & (7u >> (limb % 3))) != 0 : s->headless || !hasHead(p)) return;  // it, or the arm or leg it was on, is off
     for (int i = first; i <= last; ++i) s->hits[i] = s->strong[i] = 0;
     if (!mayLose(obj)) return;

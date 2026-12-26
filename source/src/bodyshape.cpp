@@ -332,6 +332,8 @@ int g_state = 0;               // 0 not checked, 1 usable, -1 not usable
 
 #if defined(_WIN32) && defined(_MSC_VER)
 constexpr uint32_t kImageSize = 0x0B06D000u;
+// Tequila's native version adds sections of its own behind the game's last one. What lies before them is the same.
+constexpr uint32_t kTequilaNativeSize = 0x0B073000u;
 constexpr uint32_t kEntityFromId = 0x04D9FA40, kSetParam = 0x04F95310;
 constexpr uint32_t kBoneIndex = 0x000746E0, kSkelUpdate = 0x04DA4DB0, kSkelPose = 0x04DA5740;
 constexpr uint32_t kWorldPos = 0x04FB4F10, kWorldRot = 0x05129280;
@@ -414,7 +416,7 @@ bool check() {
         g_why = "the game image can't be read";
         return false;
     }
-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) {
+    if (stamp != KEROSENE_GAME_BUILD || (size != kImageSize && !(size == kTequilaNativeSize && GetModuleHandleW(L"tequila_native.dll")))) {
         g_why = "needs game build 1.0.2.1";
         return false;
     }

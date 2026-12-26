@@ -447,6 +447,8 @@ bool bound() {
 }  // namespace
 
 static bool wanted() {
+    // Tequila's native version draws from a pack of programs made beforehand and has none of ours: people wouldn't be drawn. Limbs and flesh only, there.
+    if (GetModuleHandleW(L"tequila_native.dll")) return false;
     char v[16] = {};
     return !(GetEnvironmentVariableA("KEROSENE_GORE_SKIN", v, sizeof v) && v[0] == '0');
 }

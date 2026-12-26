@@ -169,6 +169,8 @@ std::string name(uint32_t h) {
 #if defined(_WIN32) && defined(_MSC_VER)
 namespace {
 constexpr uint32_t kImageSize = 0x0B06D000u;
+// Tequila's native version adds sections of its own behind the game's last one. What lies before them is the same.
+constexpr uint32_t kTequilaNativeSize = 0x0B073000u;
 constexpr uint64_t kResolveRva = 0x0526E340, kMetaRva = 0x00FE83B0, kRemoveRva = 0x027AB720;
 // Dressing a ped from its inventory, the way the game does it at 0x0384FA70 (it dresses peds there; the wardrobe is
 // read by 0x02772770):
@@ -285,7 +287,7 @@ bool check() {
     if (pe < 0x40 || pe > 0x1000 || !readable(g_base + pe, 0x60)) { g_why = "game image unreadable"; return false; }
     memcpy(&stamp, reinterpret_cast<const void*>(g_base + pe + 8), 4);
     memcpy(&size, reinterpret_cast<const void*>(g_base + pe + 0x18 + 0x38), 4);
-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) { g_why = "needs game build 1.0.2.1"; return false; }
+    if (stamp != KEROSENE_GAME_BUILD || (size != kImageSize && !(size == kTequilaNativeSize && GetModuleHandleW(L"tequila_native.dll")))) { g_why = "needs game build 1.0.2.1"; return false; }
     const bool okResolve = sameLogged("resolve", kResolveRva, kResolveSig, sizeof kResolveSig);
     const bool okMeta = sameLogged("meta", kMetaRva, kMetaSig, sizeof kMetaSig);
     const bool okRemove = sameOrDetoured("remove", kRemoveRva, kRemoveSig, sizeof kRemoveSig, 10);

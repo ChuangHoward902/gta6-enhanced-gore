@@ -300,11 +300,13 @@ bool set(const Object& o, float size);
 }  // namespace objsize
 // The pieces of a body the game's own effects throw about, as objects that stay (gibs.cpp; 1.0.2.1 only).
 namespace gibs {
-enum Piece { BrainLarge, BrainSmall, BrainFolded, Muscle, BoneLong, BoneWide, BoneShort, kPieces };
+enum Piece { BrainLarge, BrainSmall, BrainFolded, Muscle, BoneLong, BoneWide, BoneShort, kPieces, GutsBelly = kPieces, GutsThin, GutsThick, GutsB, GutsC, GutsFewA, GutsFewB, GutsPeekA, GutsPeekB, GutsSwing0, GutsSwing1, GutsSwing2, GutsTorn0, GutsTorn1, GutsTorn2, GutsRimT, GutsRimS, GutsRimB, kAll };
 constexpr char kObject[] = "gore_mesh01";  // the model an object must have to become one
 bool ready();                              // their file is loaded; asks for it when it isn't
 void use();                                // the next effect started is one of that file's
 void release();                            // not needed any more
+bool guts();                               // intestines (from GutsBelly on: models of our own, with the plugin) can be worn; till then this makes them ready, a little a frame
+bool makingGuts();                         // guts() may still say yes
 bool wear(const Object& o, Piece p);       // o draws this piece from now on; false: it stays what it is
 bool rest(const Object& o);                // o draws nothing till it wears something: it waits where somebody may see it
 bool plain(const Object& o);               // o draws what it is by itself again

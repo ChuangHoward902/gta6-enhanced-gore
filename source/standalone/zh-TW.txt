@@ -22,6 +22,11 @@ Opens After
 Hits before a wound opens. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half. A strong gun's hit that kills opens it anyway.
 傷口打開前要中幾槍。步槍一發算一槍多，狙擊槍算四槍，霰彈槍每顆彈丸算半槍。強力槍的致命一擊一定會打開。
 
+Opens Bit by Bit
+一點一點打開
+The first hit shows a little of what's inside, the next one more, the third all of it, whatever the gun. Another place that is hit shows a little of its own. Without this a wound opens all at once.
+第一槍只露出一點裡面的東西，下一槍多一點，第三槍才全部露出來，不管用什麼槍。打到別的位置，那裡也會露出一點。關掉的話，傷口會一次全部打開。
+
 Any Limb Comes Off
 四肢都能打斷
 
@@ -73,8 +78,8 @@ The story's characters get wounds and lose limbs too. While they live, only your
 Blades Open the Belly
 刀子能剖開肚子
 
-A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. The second stab opens it, or the one that kills. Thrown ones count as well.
-刀、切肉刀或開山刀也會造成傷口，不管刺哪裡都開在肚子上。第二刀或致命的那一刀會打開。用丟的也算。
+A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. It stays small, and a loop of bowel hangs out and swings. The second stab opens it, or the one that kills. Thrown ones count as well.
+刀、切肉刀或開山刀也會造成傷口，不管刺哪裡都開在肚子上。開口很小，會垂出一條晃動的小腸。第二刀就會打開，或是致命的那一刀。丟出去的刀也算。
 
 Strike, Don't Stomp
 用武器打，不踩踏
@@ -97,8 +102,8 @@ How fast a vehicle must be to take an arm or a leg off.
 Blasts Tear Them Open
 爆炸會炸開肚子
 
-A grenade or any other explosion tears open the belly of whoever it catches, and their insides fly out.
-手榴彈或其他爆炸會炸開被波及的人的肚子，內臟會飛出來。
+A grenade or any other explosion tears open the belly of whoever it catches, and their insides fly out. Whoever is close to it loses an arm or a leg as well, and may live on without it.
+手榴彈或其他爆炸會炸開被波及的人的肚子，內臟會飛出來。離得近的人還會斷手或斷腳，但不一定會死。
 
 What's Inside
 傷口裡面有什麼

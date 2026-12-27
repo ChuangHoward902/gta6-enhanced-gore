@@ -51,6 +51,7 @@ using wound::Vec;
 
 bool g_on = true;
 int g_after = 3;
+bool g_bitByBit = true;            // a wound shows a little of what's inside, with the next hit more, with the third all of it
 enum { kStrongGuns, kEveryGun };
 int g_opens = kStrongGuns;
 bool g_limbs = true;
@@ -86,6 +87,16 @@ struct Hole {
     bodyshape::Patch patch; // the clothes or the skin it opened in
     Vec put[2];             // where the wound was and which way out of the body was, when all of them were put in (settle)
     double putAt = 0;
+    int shown = 0;          // the step it was filled for
+    struct Edge { bodyshape::Patch patch; Vec at, put, out; float reach = 1; } edges[wound::kEdges];  // the clothes at its edge, on every side: blood lies there
+    wound::Rope rope;       // what hangs out and swings
+    Vec root, right, up, out, ropeAt[wound::Rope::kMost];  // the wound's own directions in the bone, and where the rope's points were there, when they were put on last
+    float floor = -1e9f;    // how high the ground is under it, looked for now and then
+    double floorAt = 0;
+    struct Under { bodyshape::Patch patch; Vec at; } under[wound::Rope::kMost];  // the clothes under what hangs out, for when they are down
+    bool known = false, lies = false;  // `under` was looked for; it lies there and doesn't swing
+    double laidAt = 0, upAt = 0, layAt = 0;
+    Vec from[wound::Rope::kMost];  // where its points were when it was laid down
     Vec turn(Vec v) const { return {v.x * in[0] + v.y * in[3] + v.z * in[6], v.x * in[1] + v.y * in[4] + v.z * in[7], v.x * in[2] + v.y * in[5] + v.z * in[8]}; }
     Vec toBone(Vec v) const { return turn(v) + Vec{in[9], in[10], in[11]}; }
 };
@@ -97,6 +108,7 @@ struct Person {
     uintptr_t comp = 0;
     int slot = 0;
     double hitAt = 0, lookAt = 0, fleshAt = 0, stainAt = 0;
+    wound::Way lastWay = wound::Bullet;
     double strongAt = -100;       // a strong gun last hit their torso, and where
     bodyshape::BodyPlace place;
     bool dead = false;            // seen dead: what kills them opens them, not what hits them after that
@@ -342,7 +354,7 @@ bool ours(uint64_t shooter) {
 }
 // A hit by what this shooter holds, in pistol hits, and whether it can open a wound. A shotgun's pellets are hits of their own.
 // By the game's own groups, and by our list's categories: the game has its machine guns under "heavy", not under "MG".
-struct Gun { float weight = 1; bool strong = false, placed = false; };  // placed: where it hit is a place of the standing pose
+struct Gun { float weight = 1; bool strong = false, placed = false; wound::Way way = wound::Bullet; };  // placed: where it hit is a place of the standing pose
 constexpr struct { const char *group, *category; Gun gun; } kGuns[] = {
     {"GROUP_PISTOL", "Pistols", {1.f, false}}, {"GROUP_REVOLVER", "Revolvers", {1.5f, true}}, {"GROUP_SMG", "SMGs", {0.9f, false}},
     {"GROUP_RIFLE", "Assault Rifles", {1.6f, true}}, {"GROUP_REPEATER", "Rifles", {1.8f, true}}, {"GROUP_MG", "Machine Guns", {1.7f, true}},
@@ -431,21 +443,36 @@ constexpr Stuff kStuff[wound::kOrgans] = {
     {"cvar_am_kidney_01a", -1, {-0.019f, 0.014f, 0.023f}, 0.52f},
     {gibs::kObject, gibs::Muscle, {-0.135f, -0.200f, -0.010f}, 0.120f},
     {"prop_am_ld_mission_eco_fish_chunk_01a", -1, {-0.005f, 0.001f, 0.018f}, 0.62f},
-    {gibs::kObject, gibs::BoneShort, {0.030f, -0.410f, -0.035f}, 0.085f}};
+    {gibs::kObject, gibs::BoneShort, {0.030f, -0.410f, -0.035f}, 0.085f},
+    {gibs::kObject, gibs::GutsBelly, {}, 1.f},  // (ours, made for a wound as it is)
+    {gibs::kObject, gibs::GutsB, {}, 1.f},
+    {gibs::kObject, gibs::GutsC, {}, 1.f},
+    {gibs::kObject, gibs::GutsFewA, {}, 1.f},
+    {gibs::kObject, gibs::GutsFewB, {}, 1.f},
+    {gibs::kObject, gibs::GutsPeekA, {}, 1.f},
+    {gibs::kObject, gibs::GutsPeekB, {}, 1.f},
+    {gibs::kObject, gibs::GutsSwing0, {}, 1.f},
+    {gibs::kObject, gibs::GutsSwing1, {}, 1.f},
+    {gibs::kObject, gibs::GutsSwing2, {}, 1.f},
+    {gibs::kObject, gibs::GutsTorn0, {}, 1.f},
+    {gibs::kObject, gibs::GutsTorn1, {}, 1.f},
+    {gibs::kObject, gibs::GutsTorn2, {}, 1.f},
+    {gibs::kObject, gibs::GutsRimT, {}, 1.f},
+    {gibs::kObject, gibs::GutsRimS, {}, 1.f},
+    {gibs::kObject, gibs::GutsRimB, {}, 1.f}};
 
 // A wound's own directions (right, up and out of the body, seen from outside) in the bone it's on, as the skin or the clothes carry them
 // now: longer than 1 on somebody fat, where they are stretched, and so is the wound.
 struct Frame {
     Vec right, up, out, root;
-    Frame(const Person& x, size_t hole) {
-        const wound::Wound& w = x.body.wounds[hole];
-        const Hole& h = x.holes[hole];
-        const Vec o = w.in * -1.f, u = wound::unit(Vec{0, 0, 1} - o * o.z, Vec{0, 1, 0}), r = wound::cross(u, o);
-        const Vec at[4] = {w.at, w.at + r * 0.05f, w.at + u * 0.05f, w.at - o * 0.05f};
+    Frame(const Person& x, size_t hole) : Frame(x, x.holes[hole], x.holes[hole].patch, x.body.wounds[hole].at, x.body.wounds[hole].in) {}
+    Frame(const Person& x, const Hole& h, const bodyshape::Patch& patch, Vec place, Vec in) {
+        const Vec o = in * -1.f, u = wound::unit(Vec{0, 0, 1} - o * o.z, Vec{0, 1, 0}), r = wound::cross(u, o);
+        const Vec at[4] = {place, place + r * 0.05f, place + u * 0.05f, place - o * 0.05f};
         Vec now[4];
-        if (bodyshape::bodyPatch(x.obj, h.bone, h.patch, w.at, w.in, now)) root = now[0], right = now[1], up = now[2], out = wound::unit(wound::cross(right, up), h.turn(o));
+        if (bodyshape::bodyPatch(x.obj, h.bone, patch, place, in, now)) root = now[0], right = now[1], up = now[2], out = wound::unit(wound::cross(right, up), h.turn(o));
         else if (bodyshape::bodySkin(x.obj, h.bone, o, at, 4, now)) root = now[0], right = (now[1] - now[0]) * 20.f, up = (now[2] - now[0]) * 20.f, out = (now[0] - now[3]) * 20.f;
-        else root = h.toBone(w.at), right = h.turn(r), up = h.turn(u), out = h.turn(o);
+        else root = h.toBone(place), right = h.turn(r), up = h.turn(u), out = h.turn(o);
     }
     Vec at(float x, float y, float z) const { return root + right * x + up * y + out * z; }
     // Of length 1 and at right angles, for turning something; and how much bigger the wound is than on somebody slim, in steps.
@@ -467,20 +494,36 @@ constexpr float kBrim = 0.015f;  // how far under the wound's place wound::fill 
 bool attach(const Object& o, const Person& x, size_t hole, const wound::Lump& l, const Frame& f, bool again = false) {
     const Stuff& s = kStuff[l.what];
     const Frame g = f.straight();
-    const float all = x.body.wounds[hole].second ? wound::kSecond : 1.f, size = s.size * x.holes[hole].size * all;
+    const int step = x.body.wounds[hole].step;
+    const float all = l.what >= wound::Bowels || step >= wound::kAllOfIt ? 1.f : step == 2 ? 0.7f : 0.5f, size = s.size * x.holes[hole].size * all * l.size;
     const float k = 0.0174532925f, cx = std::cos(l.pitch * k), sx = std::sin(l.pitch * k), cy = std::cos(l.roll * k), sy = std::sin(l.roll * k), cz = std::cos(l.turn * k), sz = std::sin(l.turn * k);
     const float t[3][3] = {{cz * cy - sz * sx * sy, -sz * cx, cz * sy + sz * sx * cy}, {sz * cy + cz * sx * sy, cz * cx, sz * sy - cz * sx * cy}, {-cx * sy, sx, cx * cy}};
     Vec m[3];  // its axes in the bone
     for (int j = 0; j < 3; ++j) m[j] = g.right * t[0][j] + g.up * t[1][j] + g.out * t[2][j];
+    Vec edge;
+    if (l.edge >= 0) {  // this one lies on the clothes where it is, and faces the way they do there
+        const Hole::Edge& e = x.holes[hole].edges[l.edge];
+        const Frame there(x, x.holes[hole], e.patch, e.at, x.body.wounds[hole].in);
+        const Vec faces = there.straight().out, away = g.right * wound::kEdge[l.edge].x + g.up * wound::kEdge[l.edge].y;
+        m[2] = wound::dot(faces, g.out) > 0.5f ? faces : g.out;
+        m[1] = wound::unit(away - m[2] * wound::dot(away, m[2]), g.up), m[0] = wound::cross(m[1], m[2]);
+        // As far from the middle as what is in there reaches, however the clothes are stretched: along them.
+        const float far_ = wound::kStep[step].r * x.holes[hole].size * (step >= wound::kAllOfIt ? 0.94f : 1.f) * e.reach - wound::dot(there.root - f.root, away);
+        edge = there.root + m[1] * (std::min(0.05f, std::max(-0.05f, far_)) / std::max(0.5f, wound::dot(m[1], away))) + m[2] * (0.003f + 0.008f * (1 - l.size));  // (small ones are thin: they lie higher, or loose clothes hide them)
+    }
     const float most = x.holes[hole].size * 1.15f;  // a back that bends is stretched: they stay together
     const auto close = [most](Vec way) { return std::min(1.f, most / std::max(0.1f, wound::length(way))); };
-    const float deep = l.deep + (x.holes[hole].size * all - 1) * 0.024f - kBrim;  // (bigger ones are thicker: their upper sides stay where they are)
-    const Vec mid = s.middle * size, p = f.root + f.right * (l.x * all * close(f.right)) + f.up * (l.y * all * close(f.up)) - g.out * deep - (m[0] * mid.x + m[1] * mid.y + m[2] * mid.z);
+    const float deep = l.what >= wound::Bowels ? l.deep : l.deep + (x.holes[hole].size * all - 1) * 0.024f - kBrim;  // (bigger ones are thicker: their upper sides stay where they are)
+    const Vec mid = s.middle * size, p = l.edge >= 0 ? edge : f.root + f.right * (l.x * all * close(f.right)) + f.up * (l.y * all * close(f.up)) - g.out * deep - (m[0] * mid.x + m[1] * mid.y + m[2] * mid.z);
     if (!again) {
         if (!objsize::set(o, size)) return false;
         ENTITY::SET_ENTITY_COLLISION(o, FALSE, FALSE, FALSE);
     }
     ENTITY::ATTACH_ENTITY_TO_ENTITY(o, x.ped, x.holes[hole].bone, Vector3{p.x, p.y, p.z}, turned(m[0], m[1], m[2]), FALSE, FALSE, FALSE, FALSE, 2);
+    return ENTITY::IS_ENTITY_ATTACHED(o) != FALSE;
+}
+bool attached(const Object& o, const Person& x, size_t hole, Vec p, Vec right, Vec up, Vec out) {  // the same for what is worked out already
+    ENTITY::ATTACH_ENTITY_TO_ENTITY(o, x.ped, x.holes[hole].bone, Vector3{p.x, p.y, p.z}, turned(right, up, out), FALSE, FALSE, FALSE, FALSE, 2);
     return ENTITY::IS_ENTITY_ATTACHED(o) != FALSE;
 }
 // Flesh and blood fly out of a wound: what the game shows when a limb is blown off, on the bone the wound is on. At its own
@@ -513,9 +556,9 @@ struct Meat { int piece; Vec middle; float half, size; };  // piece: -1 the obje
 constexpr Meat kMeat[] = {
     {gibs::BrainLarge, {-0.006f, -0.095f, 0.014f}, 0.39f, 0.070f}, {gibs::BrainSmall, {-0.038f, -0.015f, 0.043f}, 0.35f, 0.072f},
     {gibs::BrainFolded, {-0.001f, -0.075f, 0.039f}, 0.155f, 0.125f}, {gibs::Muscle, {-0.134f, -0.196f, -0.009f}, 0.12f, 0.180f},
-    {gibs::BoneShort, {0.029f, -0.411f, -0.035f}, 0.17f, 0.080f}, {-1, {-0.1685f, -0.1275f, 0.0455f}, 0.1965f, 0.130f}};
+    {gibs::BoneShort, {0.029f, -0.411f, -0.035f}, 0.17f, 0.080f}, {gibs::GutsThin, {0.001f, -0.164f, -0.002f}, 0.041f, 0.48f}, {gibs::GutsThick, {-0.007f, -0.137f, -0.014f}, 0.063f, 0.42f}, {-1, {-0.1685f, -0.1275f, 0.0455f}, 0.1965f, 0.130f}};
 enum Burst { kHit, kOpened, kAgain, kLimb, kHead };
-const char* const kBursts[] = {"f", "bbbmmfffo", "bmf", "mmfffo", "bbbbooffff"};  // what falls: brain, muscle, flesh (meat), bone
+const char* const kBursts[] = {"f", "ggbmmfffo", "gmf", "mmfffo", "bbbbooffff"};  // what falls: guts (brain where there are none), brain, muscle, flesh (meat), bone
 struct Piece {
     Object o;
     int what = 0, tries = 0;
@@ -661,10 +704,11 @@ void drop(const Fall& f) {
     if (!game::loadModel(key, 5000)) return;
     wound::Dice dice(f.seed);
     std::vector<Piece> all;
+    const bool real = gibs::guts();
     const float level = floorNear(f.at, f.at.z + 0.3f);
     for (const char* c = kBursts[f.kind]; *c; ++c) {
         Piece p;
-        p.what = *c == 'b' ? int(dice.roll() * 3) : *c == 'm' ? 3 : *c == 'o' ? 4 : 5;
+        p.what = *c == 'g' && real ? 5 + int(dice.roll() * 2) : *c == 'b' || *c == 'g' ? int(dice.roll() * 3) : *c == 'm' ? 3 : *c == 'o' ? 4 : 7;
         p.size = kMeat[p.what].size * (0.8f + 0.2f * float(int(dice.roll() * 3)));  // three sizes of each: every size keeps a little memory for good
         if (aim(p, f.at, f.out, f.from, level, f.seed + uint32_t(c - kBursts[f.kind]) + 1)) all.push_back(p);
     }
@@ -754,7 +798,7 @@ void undress(Hole& h) {
         if (o.valid() && game::exists(o)) game::deleteEntity(o);
         o = Object{};
     }
-    h.dressed = false;
+    h.dressed = false, h.shown = 0, h.rope.n = 0, h.known = h.lies = false;
 }
 void undress(Person& x) {
     for (Hole& h : x.holes) undress(h);
@@ -770,11 +814,40 @@ void dress(uint64_t obj, int serial, size_t hole) {
     Person* x = still();
     if (!x) return;
     wound::Lump all[wound::kLumps];
-    const int n = wound::fill(uint32_t(serial) * 8 + uint32_t(hole), g_inside == kEverything, x->holes[hole].high > wound::kChest, all);
+    int n = 0;
+    for (const double until = util::now() + 3; !gibs::guts() && gibs::makingGuts() && util::now() < until;) WAIT(0);
+    if (!(x = still())) return;
+    const wound::Wound& w = x->body.wounds[hole];
+    const int step = w.step;
+    const bool ours = gibs::guts() && g_inside == kEverything;
+    n = wound::fill(uint32_t(serial) * 8 + uint32_t(hole), g_inside == kEverything, x->holes[hole].high > wound::kChest, all, ours, !w.back(), {step, w.loop});
+    for (int k = 0; ours && k < wound::kEdges; ++k) all[n++] = wound::edge(k, step);
+    // One that shows more now: what is in it already turns into what belongs there, in one frame; only what is new is made.
+    Object old[wound::kLumps];
+    std::swap(old, x->holes[hole].inside);
+    const auto drop = [&old](int from) {
+        for (int i = from; i < wound::kLumps; ++i)
+            if (old[i].valid() && game::exists(old[i])) game::deleteEntity(old[i]);
+    };
+    if (x->holes[hole].shown && ours && old[0].valid() && game::exists(old[0])) {
+        Hole& h = x->holes[hole];
+        const Frame f(*x, hole);
+        h.size = f.size();
+        for (int i = 0; i < n; ++i) {
+            if (!old[i].valid() || !game::exists(old[i]) || !gibs::wear(old[i], gibs::Piece(kStuff[all[i].what].piece))) continue;
+            h.lumps[i] = all[i];
+            if (attach(old[i], *x, hole, all[i], f)) h.inside[i] = old[i], old[i] = Object{};
+        }
+        h.put[0] = f.root, h.put[1] = f.straight().out;
+    }
+    drop(0);
+    x->holes[hole].shown = step;
+    bool have[wound::kLumps];
+    for (int i = 0; i < wound::kLumps; ++i) have[i] = x->holes[hole].inside[i].valid();
     std::vector<uint64_t> keys;
     for (int i = 0; i < n; ++i) {
         const uint64_t key = util::modelKey(kStuff[all[i].what].model);
-        if (std::find(keys.begin(), keys.end(), key) == keys.end() && game::loadModel(key, 5000)) keys.push_back(key);
+        if (!have[i] && std::find(keys.begin(), keys.end(), key) == keys.end() && game::loadModel(key, 5000)) keys.push_back(key);
     }
     for (const double until = util::now() + 5; !gibs::ready() && util::now() < until;) WAIT(0);
     if ((x = still()) && spare() > n + 10) {
@@ -784,15 +857,15 @@ void dress(uint64_t obj, int serial, size_t hole) {
         std::vector<int> which;
         for (int i = 0; i < n; ++i) {
             const uint64_t key = util::modelKey(kStuff[all[i].what].model);
-            if (std::find(keys.begin(), keys.end(), key) != keys.end()) want.push_back(key), which.push_back(i);
+            if (!have[i] && std::find(keys.begin(), keys.end(), key) != keys.end()) want.push_back(key), which.push_back(i);
         }
         std::vector<Object> made;
-        game::createObjects(want, at, &made);  // all at once: one by one it took half a second, and people wait their turn
+        if (!want.empty()) game::createObjects(want, at, &made);  // all at once: one by one it took half a second, and people wait their turn
         if ((x = still())) {
             Hole& h = x->holes[hole];
             std::copy(std::begin(all), std::end(all), std::begin(h.lumps));
             const Frame f(*x, hole);
-            h.size = f.size(), h.put[0] = f.root, h.put[1] = f.straight().out, h.putAt = util::now();
+            h.size = f.size(), h.put[0] = f.root, h.put[1] = f.straight().out, h.putAt = util::now(), h.rope.n = 0, h.known = h.lies = false;
         }
         for (size_t k = 0; k < made.size(); ++k) {
             if (!made[k].valid()) continue;
@@ -813,22 +886,162 @@ void dress(uint64_t obj, int serial, size_t hole) {
             if (kStuff[all[i].what].piece >= 0 && x->holes[hole].inside[i].valid() && !gibs::wear(x->holes[hole].inside[i], gibs::Piece(kStuff[all[i].what].piece))) ++left;
     }
 }
-// Skin and clothes move on their own when somebody bends, falls or lies there: what's inside goes along, one wound a frame.
+void keepFrame(Hole& h, const Frame& f) {
+    const Frame g = f.straight();
+    h.put[0] = f.root, h.put[1] = g.out, h.root = f.root, h.right = g.right, h.up = g.up, h.out = g.out;
+}
+// Skin and clothes move on their own when somebody bends, falls or lies there: what's inside goes along, one wound a frame. (What swings is swing()'s.)
 void settle(double now) {
     int looked = 0;
     for (Person& x : g_people)
         for (size_t i = 0; i < x.holes.size() && looked < 3; ++i) {
             Hole& h = x.holes[i];
             const bool some = std::any_of(std::begin(h.inside), std::end(h.inside), [](const Object& o) { return o.valid(); });
-            if (!h.dressed || !some || now < h.putAt + 0.1 || !game::exists(x.ped)) continue;
+            if (!h.dressed || !some || now < h.putAt + 0.05 || !game::exists(x.ped)) continue;
             const Frame f(x, i);
             const Vec out = f.straight().out;
             ++looked, h.putAt = now;
+            for (int k = 0; k < wound::kLumps; ++k) {  // the clothes beside it move on their own: what lies on them goes along
+                if (h.lumps[k].edge < 0 || !h.inside[k].valid() || !game::exists(h.inside[k])) continue;
+                Hole::Edge& e = h.edges[h.lumps[k].edge];
+                const Frame there(x, h, e.patch, e.at, x.body.wounds[i].in);
+                const Vec faces = there.straight().out;
+                if (wound::length(there.root - e.put) < 0.002f && wound::dot(faces, e.out) > 0.997f) continue;
+                e.put = there.root, e.out = faces;
+                attach(h.inside[k], x, i, h.lumps[k], f, true);
+            }
             if (wound::length(f.root - h.put[0]) < 0.005f && wound::dot(out, h.put[1]) > 0.985f) continue;
-            h.put[0] = f.root, h.put[1] = out;
+            keepFrame(h, f);
             for (int k = 0; k < wound::kLumps; ++k)
-                if (h.inside[k].valid() && game::exists(h.inside[k])) attach(h.inside[k], x, i, h.lumps[k], f, true);
+                if (h.inside[k].valid() && game::exists(h.inside[k]) && !(h.rope.n && wound::hangs(h.lumps[k].what))) attach(h.inside[k], x, i, h.lumps[k], f, true);
             return;
+        }
+}
+// Whoever is down or dead: what hangs out of them lies along their clothes, towards the legs, and goes where those go. Nothing swings.
+// (As a rope it stood up in the air: a belly is round.)
+void lay(Person& x, size_t i, int points, double now) {
+    Hole& h = x.holes[i];
+    const wound::Wound& w = x.body.wounds[i];
+    const wound::Lump& l = h.lumps[1];
+    const Vec o = w.in * -1.f, u = wound::unit(Vec{0, 0, 1} - o * o.z, Vec{0, 1, 0}), r = wound::cross(u, o);
+    const float slant = l.turn * 0.0174532925f;
+    if (!h.known) {
+        h.known = true;
+        float far_ = 0;
+        for (int k = 0; k < points; ++k) {
+            if (k) far_ += h.rope.length[k];
+            const Vec even = w.at + r * (l.x * h.size + std::sin(slant) * far_) + u * (l.y * h.size - std::cos(slant) * far_);
+            h.under[k].at = even;
+            if (!bodyshape::bodyCover(x.obj, &h.under[k].at, w.in, &h.under[k].patch)) h.under[k].at = even, h.under[k].patch = {};
+        }
+    }
+    const float thick = l.what == wound::Torn0 ? 0.016f : 0.012f;
+    const Frame f(x, i), g = f.straight();
+    Vec place[wound::Rope::kMost], faces[wound::Rope::kMost], p[wound::Rope::kMost];
+    for (int k = 0; k < points; ++k) {
+        const Frame there(x, h, h.under[k].patch, h.under[k].at, w.in);
+        const Vec out = there.straight().out;
+        faces[k] = wound::dot(out, g.out) > 0.2f ? out : g.out;
+        place[k] = there.root + faces[k] * (k ? thick : 0.005f);
+    }
+    wound::lay(place, h.rope.length, points, p);
+    const float part = std::min(1.f, float(now - h.laidAt) / 0.3f), soft = part * part * (3 - 2 * part);
+    float moved = 0;
+    for (int k = 0; k < points; ++k) p[k] = h.from[k] * (1 - soft) + p[k] * soft, moved = std::max(moved, wound::length(p[k] - h.ropeAt[k]));
+    if (moved < 0.0015f) return;
+    for (int k = 0; k + 1 < points; ++k) {
+        const Vec y = wound::unit(p[k] - p[k + 1], g.up), way = faces[k] + faces[k + 1];
+        const Vec z = wound::unit(way - y * wound::dot(way, y), g.out);
+        if (game::exists(h.inside[1 + k])) attached(h.inside[1 + k], x, i, p[k], wound::cross(y, z), y, z);
+    }
+    std::copy(p, p + points, h.ropeAt);
+}
+// What hangs out of a wound swings. The mass in the wound says where that is in the world by now and how it's turned; the rope hangs from there, and its parts go
+// back onto the bone the way they hang. Every frame for the ones near you, seldom for the rest.
+constexpr float kSwingNear = 35.f;
+constexpr int kMostSwing = 8;
+void swing(double now) {
+    static double lookAt = 0;
+    static Vector3 eye{};
+    if (now > lookAt) lookAt = now + 0.2, eye = CAM::GET_FINAL_RENDERED_CAM_COORD();
+    int many = 0;
+    for (Person& x : g_people)
+        for (size_t i = 0; i < x.holes.size() && many < kMostSwing; ++i) {
+            Hole& h = x.holes[i];
+            if (!h.dressed || !h.inside[0].valid() || h.lumps[0].what < wound::Bowels || !h.inside[1].valid() || !wound::hangs(h.lumps[1].what)) continue;
+            const Vec* const joint = wound::hinges(h.lumps[1].what);
+            if (!h.inside[2].valid() || !h.inside[3].valid() || !game::exists(h.inside[0]) || !game::exists(h.inside[1])) continue;
+            const Vector3 o = game::coords(h.inside[0]);
+            if (game::dist(o, eye) > kSwingNear) { h.rope.at = -1; continue; }
+            // The wound's directions in the world: those of the mass, less what that is turned by itself.
+            const auto axis = [&](float ax, float ay) {
+                const Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(h.inside[0], Vector3{ax, ay, 0});
+                return wound::unit(Vec{p.x - o.x, p.y - o.y, p.z - o.z}, {0, 0, 1});
+            };
+            const Vec mx = axis(1, 0), my = axis(0, 1);
+            const float own = h.lumps[0].turn * 0.0174532925f, c = std::cos(own), s = std::sin(own);
+            const Vec right = mx * c - my * s, up = mx * s + my * c, out = wound::cross(right, up), at = Vec{o.x, o.y, o.z} + out * (h.lumps[0].deep);
+            // Down or dead, or it's how they lie there: up again is a second on their feet.
+            const bool down = x.dead || up.z < 0.25f || ENTITY::IS_ENTITY_DEAD(x.ped) || engine::ped::isDown(toHandle(x.ped)) || PED::IS_PED_RAGDOLL(x.ped);
+            if (down) h.upAt = now + 1;
+            if (h.lies && now < h.upAt) {
+                if (now - h.laidAt < 0.4 || now >= h.layAt) h.layAt = now + 0.05 + 0.01 * double(i), lay(x, i, h.rope.n, now);
+                continue;
+            }
+            ++many;
+            if (h.rope.n == 0) keepFrame(h, Frame(x, i));
+            const auto place = [&](float px, float py, float pz) { return at + right * px + up * py + out * pz; };
+            const float big = h.size;
+            const wound::Lump& l = h.lumps[1];
+            const auto hinge = [&](int k) { return place(l.x * big, h.lumps[1 + k].y * big, -h.lumps[1 + k].deep * big); };
+            const Vec top = hinge(0);
+            const float slant = l.turn * 0.0174532925f;
+            const Vec rest = wound::unit(up * -std::cos(slant) + right * std::sin(slant), {0, 0, -1});
+            constexpr int points = 4;
+            if (now > h.floorAt) {
+                h.floorAt = now + 0.4 + 0.02 * double(i);
+                Vec way;
+                float z = 0;
+                h.floor = ground(top, &z, &way) && top.z - z < 0.8f ? z : -1e9f;
+            }
+            if (h.rope.n != points) {  // it comes out of the wound, and falls
+                Vec p[wound::Rope::kMost];
+                p[0] = top;
+                const Vec first = wound::unit(out + rest * 0.35f, out);
+                for (int k = 1; k < points; ++k) p[k] = p[k - 1] + first * (wound::length(joint[k] - joint[k - 1]) * l.size * big);
+                h.rope.begin(p, points, now);
+                h.rope.push(right * ((x.serial & 1) ? 0.45f : -0.45f) + out * 0.3f);
+                for (Vec& v : h.ropeAt) v = {9, 9, 9};
+            }
+            const auto world = [&](Vec v) { return at + right * wound::dot(v - h.root, h.right) + up * wound::dot(v - h.root, h.up) + out * wound::dot(v - h.root, h.out); };
+            if (down && !h.lies) {
+                h.lies = true, h.laidAt = now, h.layAt = 0;
+                const bool hung = h.ropeAt[0].x < 8;
+                for (int k = 0; k < points; ++k) h.from[k] = h.ropeAt[k];
+                if (!hung) h.laidAt = now - 1;  // it never hung: it's there at once
+                lay(x, i, points, now);
+                continue;
+            }
+            if (h.lies) {  // back on their feet: it hangs from where it lay
+                h.lies = false;
+                Vec p[wound::Rope::kMost];
+                for (int k = 0; k < points; ++k) p[k] = world(h.ropeAt[k]);
+                h.rope.begin(p, points, now);
+            }
+            h.rope.move(top, out, rest, h.floor, now, x.dead ? 0.f : 0.5f);
+            // Back into the bone's own space.
+            const auto bone = [&](Vec v) { return h.right * wound::dot(v, right) + h.up * wound::dot(v, up) + h.out * wound::dot(v, out); };
+            Vec now_[wound::Rope::kMost];
+            float moved = 0;
+            for (int k = 0; k < points; ++k) now_[k] = h.root + bone(h.rope.p[k] - at), moved = std::max(moved, wound::length(now_[k] - h.ropeAt[k]));
+            if (moved < 0.0006f) continue;
+            Vec a[wound::Rope::kMost][3];
+            h.rope.axes(out, rest, a);
+            for (int k = 0; k + 1 < points; ++k) {
+                if (!game::exists(h.inside[1 + k])) continue;
+                attached(h.inside[1 + k], x, i, now_[k], bone(a[k][0]), bone(a[k][1]), bone(a[k][2]));
+            }
+            std::copy(now_, now_ + points, h.ropeAt);
         }
 }
 // Who shows what's inside: the ones hit last. One wound at a time, when the worker has nothing else to do.
@@ -850,7 +1063,7 @@ void organs(double now) {
             continue;
         }
         for (size_t h = 0; h < x.holes.size(); ++h) {
-            if (x.holes[h].dressed || !x.body.wounds[h].open) continue;
+            if ((x.holes[h].dressed && x.holes[h].shown == x.body.wounds[h].step) || !x.body.wounds[h].open) continue;
             if (jobs::queued() > 1) return;
             x.holes[h].dressed = true;
             g_dressing = true;
@@ -923,7 +1136,7 @@ void carry(uint64_t obj, Vec to, bodyshape::BodyPlace* at) {
     at->world = at->world + at->toWorld(to - at->at);
     at->at = to;
 }
-// A wound opens: in the belly, on the side it's on.
+// A wound opens, or shows more of what's inside: in the belly, on the side it's on.
 void opens(Person& x, size_t i, double now) {
     const auto out = [&x](Vec at, Vec in, Burst kind) {
         const Vec way = x.place.toWorld(in * -1.f);
@@ -933,32 +1146,39 @@ void opens(Person& x, size_t i, double now) {
     Hole& h = x.holes[i];
     bodyshape::BodyPlace belly;
     if (spine(x.ped, x.obj, &belly)) {
-        h.high = wound::intoBelly(&w.at, &w.in, belly.neck);
+        h.high = wound::intoBelly(&w.at, &w.in, belly.neck, w.step);
         carry(x.obj, w.at, &belly);
         h.bone = belly.bone, x.place = belly;
         memcpy(h.in, belly.toBone, sizeof h.in);
         if (!bodyshape::bodyCover(x.obj, &w.at, w.in, &h.patch) && x.heavy) w.at = w.at - w.in * wound::heavier(w.in, h.high);
     }
+    for (int k; (k = x.body.gather(int(i))) >= 0;) undress(x.holes[size_t(k)]);
+    const Vec o = w.in * -1.f, u = wound::unit(Vec{0, 0, 1} - o * o.z, Vec{0, 1, 0}), r = wound::cross(u, o);
+    for (int k = 0; k < wound::kEdges; ++k) {
+        Hole::Edge& e = h.edges[k];
+        // Where the body falls away from there it's nearer to the middle: beside a slim waist it would stand in the air. And where
+        // it rises, too: what is above a wound under a breast lay on that, away from the rest.
+        for (const float part : {1.f, 0.8f, 0.6f}) {
+            const Vec even = e.at = w.at + (r * wound::kEdge[k].x + u * wound::kEdge[k].y) * (wound::kStep[w.step].r * part);
+            const bool on = bodyshape::bodyCover(x.obj, &e.at, w.in, &e.patch);
+            const float high = on ? wound::dot(e.at - even, o) : 0;
+            if (part == 1) e.reach = 1;
+            if (high >= 0.02f) e.reach = std::max(0.6f, part - 0.2f);
+            if (on && high > -0.045f && high < 0.02f) break;
+            e.at = even, e.patch = {};
+        }
+    }
     x.fleshAt = now + 0.2;
     g_dirty = true;
-    spray(x, i, true, now);
-    out(w.at, w.in, kOpened);
+    spray(x, i, w.step != 2, now);
+    out(w.at, w.in, w.step >= wound::kAllOfIt ? kOpened : kAgain);
 }
 // Somebody who dies of a strong gun's hit opens where one was in the belly, however few it took.
 void dies(Person& x, double now) {
     if (x.dead || !ENTITY::IS_ENTITY_DEAD(x.ped)) return;
     x.dead = true;
-    const int i = now - x.strongAt < 1 ? x.body.kill(g_after) : -1;
+    const int i = now - x.strongAt < 1 ? x.body.kill(g_after, !g_bitByBit ? wound::Torn : x.lastWay) : -1;
     if (i >= 0) opens(x, size_t(i), now);
-}
-// Whether somebody is down, dead or not: bent right over, or on the ground. They hide their open belly then, and with NPC Health up they
-// live on like that; that's also why their health doesn't say it.
-bool isDown(const Person& x, const bodyshape::BodyPlace& at) {
-    if (x.dead || at.toWorld({0, 0, 1}).z < 0.6f) return true;
-    const Vector3 c = PED::GET_PED_BONE_COORDS(x.ped, kBellyBone, Vector3{0, 0, 0});
-    float under = 0;
-    Vec up;
-    return ground({c.x, c.y, c.z}, &under, &up) && c.z - under < 0.75f;
 }
 // `spared`: it goes deeper, and opens only if it kills.
 bool wounded(Person& x, const bodyshape::BodyPlace& at, Gun gun, bool spared, double now) {
@@ -981,10 +1201,10 @@ bool wounded(Person& x, const bodyshape::BodyPlace& at, Gun gun, bool spared, do
     if (at.neck > 0.1f) skin.z = std::min(0.86f * at.neck, std::max(0.08f * at.neck, skin.z));
     if (x.heavy) skin = skin - in * wound::heavier(in, high);
     int opened = -1;  // a hit in the chest leaves a hole and opens nothing
-    const int i = x.body.hit(skin, in, gun.weight, g_after, &opened, gun.strong && high <= wound::kChest, !spared, x.body.opened == 1 && isDown(x, at));
+    const int i = x.body.hit(skin, in, gun.weight, g_after, &opened, gun.strong && high <= wound::kChest, !spared, g_bitByBit || gun.way == wound::Blade ? gun.way : wound::Torn, now);
     if (i < 0) return false;
     if (size_t(i) >= x.holes.size()) x.holes.push_back(h);
-    x.hitAt = now;
+    x.hitAt = now, x.lastWay = gun.way;
     g_dirty = true;
     if (gun.strong) {  // a pistol only leaves its hole, and that deeper
         x.strongAt = now, x.place = at;
@@ -1529,7 +1749,7 @@ void blades(double now) {
         if (!counts) continue;
         stabAt = now;
         ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(p);
-        belly(p, obj, Gun{kStab, true}, false, now);
+        belly(p, obj, Gun{kStab, true, false, wound::Blade}, false, now);
     }
     before.swap(seen);
 }
@@ -1559,21 +1779,46 @@ int takeSome(const Ped& p, uint64_t obj, const float (&likely)[4], uint64_t had,
     }
     return off;
 }
+bool blastIn(float x, float y, float z, float r) { return FIRE::IS_EXPLOSION_IN_SPHERE(-1, Vector3{x, y, z}, r) != FALSE; }
+Vec blastWay(const Vector3& c, wound::Dice& d) {  // away from where it was: the game only says whether there's one in a sphere
+    Vec from{};
+    for (const Vec to : {Vec{1, 0, 0}, Vec{-1, 0, 0}, Vec{0, 1, 0}, Vec{0, -1, 0}})
+        if (blastIn(c.x + to.x * kBlastDead, c.y + to.y * kBlastDead, c.z, kBlastDead)) from = from + to;
+    const float any = d.roll() * 6.2831853f;
+    return wound::unit(Vec{} - from, {std::cos(any), std::sin(any), 0});
+}
 // Somebody who was dead before it went off.
 void blastDead(const Ped& p, uint64_t obj, double now) {
     if (!g_limbs || whoIs(p) == kNobody || !canTake() || !mayLose(obj)) return;
     const Vector3 c = game::coords(p);
-    const auto in = [](float x, float y, float z, float r) { return FIRE::IS_EXPLOSION_IN_SPHERE(-1, Vector3{x, y, z}, r) != FALSE; };
-    Vec from{};  // where it was: the game only says whether there's one in a sphere
-    for (const Vec to : {Vec{1, 0, 0}, Vec{-1, 0, 0}, Vec{0, 1, 0}, Vec{0, -1, 0}})
-        if (in(c.x + to.x * kBlastDead, c.y + to.y * kBlastDead, c.z, kBlastDead)) from = from + to;
     static uint32_t seed = 0;
     wound::Dice d(uint32_t(int64_t(now * 1000)) + ++seed * 131);
-    const float any = d.roll() * 6.2831853f, close = in(c.x, c.y, c.z, 1.5f) ? 1.f : in(c.x, c.y, c.z, 3.f) ? 0.5f : 0.f;
+    const Vec way = blastWay(c, d);
+    const float close = blastIn(c.x, c.y, c.z, 1.5f) ? 1.f : blastIn(c.x, c.y, c.z, 3.f) ? 0.5f : 0.f;
     const float likely[] = {0.6f + 0.4f * close, 0.2f + 0.6f * close, 0.5f * close, 0.35f * close};
-    const int off = takeSome(p, obj, likely, offOf(obj), wound::unit(Vec{} - from, {std::cos(any), std::sin(any), 0}), {0, 0, 0}, game::me(), d, now);
+    const int off = takeSome(p, obj, likely, offOf(obj), way, {0, 0, 0}, game::me(), d, now);
     static int told = 0;
     if (told++ < 40) util::log("wounds: a blast by somebody dead%s: %d off", close == 1 ? ", right there" : close > 0 ? ", near" : "", off);
+}
+// Somebody it hurt or killed, and where they were when it went off: it throws them a metre or more before they lose health. The game takes something off few of those it kills and nothing off who lives, even with a grenade between their feet (LibertyCity,
+// 2026-12-28). Right there an arm or a leg goes for sure, up to three metres away for every other one. They live on: see lame().
+void blastHurt(const Ped& p, uint64_t obj, const Vector3& at, bool dead, bool yours, double now) {
+    const Who who = whoIs(p);
+    if (!g_limbs || who == kNobody || (who == kStory && !dead && !yours) || !canTake() || !mayLose(obj) || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) return;
+    const Vector3 c = game::coords(p);
+    const auto within = [&at](float r) { return blastIn(at.x, at.y, at.z, r) || blastIn(at.x, at.y, at.z - 0.9f, r); };  // (it lies at their feet, they are measured at the hips)
+    const bool there = within(1.5f);
+    if (!there && !within(3.f)) return;
+    static uint32_t seed = 0;
+    wound::Dice d(uint32_t(int64_t(now * 1000)) + ++seed * 173);
+    const float likely[] = {there ? 1.f : 0.5f, there ? 0.45f : 0.1f, there ? 0.2f : 0.f, 0.f};
+    const Vector3 v = vh::invoke<Vector3>(0x95BE623A0D24F67Eull, p, FALSE);  // GET_ENTITY_SPEED_VECTOR
+    const float speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), slow = speed > 14 ? 14 / speed : 1.f;
+    const Vec way = blastWay(at, d);
+    const int off = takeSome(p, obj, likely, offOf(obj), way, {v.x * slow, v.y * slow, v.z * slow}, yours ? game::me() : p, d, now);
+    if (off) burst(p, {c.x, c.y, c.z}, way, kLimb);
+    static int told = 0;
+    if (told++ < 40) util::log("wounds: a blast %s somebody it %s: %d off", there ? "right by" : "near", dead ? "killed" : "hurt", off);
 }
 void blasts(double now) {
     static std::vector<Soul> had;       // what everybody had when it went off
@@ -1602,7 +1847,8 @@ void blasts(double now) {
         if (corpse) blastDead(p, obj, now);
         const bool dead = hp <= 0 || ENTITY::IS_ENTITY_DEAD(p), torn = dead || lost >= kBlastOpens;
         const bool yours = ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, game::me(), TRUE, FALSE) != FALSE;
-        Person* x = belly(p, obj, Gun{torn ? 24.f : 1.f, true}, !dead && !yours, now);
+        if (!corpse) blastHurt(p, obj, was.at, dead, yours, now);
+        Person* x = belly(p, obj, Gun{torn ? 24.f : 1.f, true, false, torn ? wound::Torn : wound::Bullet}, !dead && !yours, now);
         static int told = 0;
         if (told++ < 40) util::log("wounds: a blast: %d health, %d left%s%s", lost, hp, torn ? ", torn open" : "", x ? "" : " (not somebody who may)");
         if (!x || !torn) continue;
@@ -1711,7 +1957,7 @@ void stabsTheDead(double now) {
     }
     const uint64_t obj = who.valid() ? metaped::pedObject(who) : 0;
     if (!obj) return;
-    const bool may = belly(who, obj, Gun{kStab, true}, false, now) != nullptr;
+    const bool may = belly(who, obj, Gun{kStab, true, false, wound::Blade}, false, now) != nullptr;
     static int told = 0;
     if (told++ < 20) util::log("wounds: a blade in somebody dead, %.2f m from you%s", best, may ? "" : " (not somebody who may)");
 }
@@ -1919,7 +2165,9 @@ void tick(double now) {
     if (g_dirty) sendTable(now);
     flesh(now);
     limbs::tick(now);
+    if (g_on && g_inside == kEverything) gibs::guts();  // (made ready before anybody needs them)
     settle(now);
+    swing(now);
     organs(now);
 #else
     (void)now;
@@ -1942,6 +2190,7 @@ void settingsRows(ui::Menu& m) {
     m.toggle("Enhanced Gore", &g_on, "Where a bullet hits somebody's torso, the body gives way, deeper with every hit. Strong guns open it.", [] { changed(); })
         .list("Opened By", &g_opens, {"Strong Guns", "Every Gun"}, "Strong guns are shotguns, rifles, machine guns, sniper rifles and revolvers. Pistols and SMGs only make a wound deeper.")
         .integer("Opens After", &g_after, 1, 12, 1, "%d", "Hits before a wound opens. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half. A strong gun's hit that kills opens it anyway.", [] { g_dirty = true; })
+        .toggle("Opens Bit by Bit", &g_bitByBit, "The first hit shows a little of what's inside, the next one more, the third all of it, whatever the gun. Another place that is hit shows a little of its own. Without this a wound opens all at once.")
         .toggle("Any Limb Comes Off", &g_limbs, "A strong gun takes off the head, arm or leg it hits, any gun a hand or a foot, as many as you like. Without this the game does it its own way.")
         .integer("Limbs Come Off After", &g_limbAfter, 1, 20, 1, "%d", "Hits before an arm or a leg comes off; a hand, a foot or the neck takes half as many. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half.")
 #if defined(_WIN32) && defined(_MSC_VER)
@@ -1952,9 +2201,9 @@ void settingsRows(ui::Menu& m) {
         ;
     limbs::settingsRows(m);
     m.toggle("Story Characters", &g_story, "The story's characters get wounds and lose limbs too. While they live, only your shots and your bodyguards' open a wound or take a limb, and a minute after the last hit they're whole again.", [] { if (!g_story) healStory(); })
-        .toggle("Blades Open the Belly", &g_blades, "A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. The second stab opens it, or the one that kills. Thrown ones count as well.")
+        .toggle("Blades Open the Belly", &g_blades, "A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. It stays small, and a loop of bowel hangs out and swings. The second stab opens it, or the one that kills. Thrown ones count as well.")
         .toggle("Strike, Don't Stomp", &g_noStomp, "With a knife, a machete, a hammer or another tool in your hand you strike whoever lies on the ground with it. Without this the game often stomps on them, always when they're dead.")
-        .toggle("Blasts Tear Them Open", &g_blasts, "A grenade or any other explosion tears open the belly of whoever it catches, and their insides fly out.")
+        .toggle("Blasts Tear Them Open", &g_blasts, "A grenade or any other explosion tears open the belly of whoever it catches, and their insides fly out. Whoever is close to it loses an arm or a leg as well, and may live on without it.")
         .list("What's Inside", &g_inside, {"Everything", "Brain", "Nothing"}, "What fills an open wound: brain, kidneys, muscle and guts, only the brain, or nothing.", [] { for (Person& x : g_people) undress(x); })
         .toggle("Flesh Flies", &g_spray, "Flesh and blood fly out where a bullet hits, more of it when a wound opens.")
         .toggle("Flesh Sounds", &g_sounds, "The crack and the wet sound when a part comes off somebody. Without this it's silent.")

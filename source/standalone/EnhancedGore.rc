@@ -2,6 +2,11 @@
 #include <winver.h>
 #include "gore_version.h"
 
+#ifdef GORE_GUTS
+1 RCDATA "guts\\guts.bin"  // the intestines: their shapes, and their pictures (src/gibs.cpp)
+2 RCDATA "guts\\guts.tex"
+#endif
+
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION     GORE_VERSION_MAJOR, GORE_VERSION_MINOR, GORE_VERSION_PATCH, 0
  PRODUCTVERSION  GORE_VERSION_MAJOR, GORE_VERSION_MINOR, GORE_VERSION_PATCH, 0

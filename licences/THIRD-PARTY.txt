@@ -2,8 +2,9 @@ What EnhancedGore.asi is made of
 ================================
 
 - Enhanced Gore's own files: PolyForm Noncommercial License 1.0.0 from version 1.3 on, EnhancedGore-LICENSE.txt. Free to use,
-  share and change, but not to sell. In the source these are src/wounds.cpp, limbs.cpp, gibs.cpp, goreskin.cpp, gore_programs.h,
-  objsize.cpp, places.cpp, npchealth.cpp and wound_rules.h, and all of standalone/ but support.cpp and the translations
+  share and change, but not to sell. In the source these are src/wounds.cpp, limbs.cpp, gibs.cpp, goreskin.cpp, guttex.h,
+  gore_programs.h, objsize.cpp, places.cpp, npchealth.cpp and wound_rules.h, and all of standalone/ (with the
+  intestines in standalone/guts) but support.cpp and the translations
 - Parts of Kerosene 0.14.1-alpha by ACDevkit and the Kerosene contributors (helper functions, lists of the game's people and
   weapons by name, and the settings' texts in their translations): MIT, Kerosene-LICENSE.txt. In the source these are the other
   files of src/, include/, standalone/support.cpp and what standalone/strings.inc has from Kerosene's translations

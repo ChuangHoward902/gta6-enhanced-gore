@@ -23,7 +23,10 @@ if not exist "%SDK%\ViceHook.def" set "SDK=sdk\vicehook"
 set "SRC=..\src"
 lib /nologo /machine:x64 /def:"%SDK%\ViceHook.def" /out:build\ViceHook.lib >nul
 if errorlevel 1 goto failed
-rc /nologo /I. /fo build\EnhancedGore.res EnhancedGore.rc
+rem The intestines are part of it when they are here (guts\guts.bin and guts\guts.tex); without them a belly is filled with the game's own pieces.
+set "GUTS="
+if exist guts\guts.bin if exist guts\guts.tex set "GUTS=/dGORE_GUTS"
+rc /nologo %GUTS% /I. /fo build\EnhancedGore.res EnhancedGore.rc
 if errorlevel 1 goto failed
 rem /Brepro, /experimental:deterministic and /pathmap: the same source always gives the same file, byte for byte, wherever it is.
 for %%I in ("%~dp0..") do set "ROOT=%%~fI"

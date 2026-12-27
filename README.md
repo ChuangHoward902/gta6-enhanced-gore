@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.4.4.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.4/EnhancedGore-1.4.4.zip)** (469 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.5.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.0/EnhancedGore-1.5.0.zip)** (12.6 MB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -22,13 +22,13 @@ That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but
 
 | Launcher | |
 |---|---|
-| vodka-rdna 1.4.2 | Tested, works |
 | LARP 1.3.1 for AMD | Tested, works |
 | LarpMoreBetter 0.8.1 | Tested, works |
 | LarpMoreBetter 0.9.1, native | Tested, works. Bodies only dent and open if it is allowed to compile shaders while you play; otherwise limbs and flesh |
-| Darner 2026.12.26.01 | Tested, works. The first start has limbs and flesh only; from the second start on, bodies dent and open too |
+| Darner 2026.12.26.01 | Tested. Bodies open and limbs come off, but the new intestines do not show: it cannot take in the pictures of a mod, so the former pieces of flesh are inside. The first start has limbs and flesh only; from the second start on, bodies dent and open too |
 | Tequila 0.7.2, native | Tested: limbs and flesh work, no dents or open bodies. It can't draw with the shaders of a mod |
 | VISE instead of ViceHook | Tested on LarpMoreBetter with a build of its source from December 25, 2026, works |
+| vodka-rdna | No longer tested. Version 1.4.4 worked on 1.4.2 |
 | VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
 | ReVIctory | Not confirmed. The only version I have crashes on my card even without mods. Its shader translator accepts all of the mod's changes |
 
@@ -56,13 +56,15 @@ To remove the mod, delete `EnhancedGore.asi` and `EnhancedGore.ini` from `mods`.
 
 - **Dents:** every hit to the torso pushes flesh and clothing inward, deeper with every shot.
 - **Open bellies:** shotguns, rifles, machine guns, sniper rifles and revolvers tear the belly open, from the front or from behind. Only hits in the belly or the lower back do it; the chest and shoulders keep their bullet holes.
-- **Organs:** open wounds show soft tissue, muscle, kidneys and guts, level with the clothing around them, and they move with the body.
+- **Intestines:** open bellies are filled with small and large bowel made for this mod, with a kidney and torn flesh between, in several arrangements. Some loops hang out: they swing while a person moves, and lie still on the clothes of who is down or dead.
+- **Bit by bit:** the first hit shows a little, the next one more, the third all of it. A switch opens everything at once.
+- **Blood** lies in a ring on the clothes all around an open wound.
 - **People who are down** and lie on the open side can be opened from the other side as well, with a smaller wound.
 - **Limbs:** powerful weapons take off the arm or leg they hit after a few shots: three hits of a rifle, or two bullets of any gun for a hand or a foot, and you choose how many it takes. What comes off flies the way the bullet went, stops at bodies and walls, and lies there in its own sleeve, trouser leg or shoe. Shots through the neck make the whole head fall, shots in the head itself burst it. The game's wet sound is left out, unless you switch it on.
 - **Down to the bone:** now and then the flesh is shot off instead, and only the bare bone is left on the body.
 - **A lost leg** doesn't kill: they fall and never get up again, but live, writhe and cry out. A switch makes it deadly.
 - **Vehicles:** at 60 km/h or more they take arms and legs off whoever they hit, yours or anybody else's. The faster, the more. You choose the speed.
-- **Blades and explosives:** the second stab opens the belly, of the dead as well, and so do grenades and other blasts.
+- **Blades and explosives:** the second stab opens a small cut with a loop of bowel hanging out, on the dead as well. Grenades and other blasts tear the belly open and take arms and legs off whoever is close, who may live on.
 - **No stomping:** with a knife, a machete, a hammer or another one-handed tool in your hand you strike whoever lies on the ground. A switch brings the stomping back.
 - **Flesh** flies out and stays on the ground for two minutes by default, or up to ten.
 - **NPC Health:** people around you can have 2 to 20 times their health.
@@ -90,6 +92,7 @@ To remove the mod, delete `EnhancedGore.asi` and `EnhancedGore.ini` from `mods`.
 - **The wounds.** The plugin sees who is shot, stabbed or caught in a blast. It keeps a table of the hollows in people's bodies, puts the organs into the open ones, throws flesh about, and takes limbs off with the game's own routine.
 - **The limbs.** That routine only hides what comes off. So while you aim at somebody, an unseen stand-in puts on their look; in the frame of the hit it takes the place of their arm, leg or head, and nothing else of it is ever drawn. See [limbs.cpp](source/src/limbs.cpp).
 - **The bodies.** 21 compute programs of the game shape people, for the picture and for its ray tracing. The plugin adds a few instructions to each, which move the points of a body that lie in a hollow. Those instructions are ours: see [goreskin.cpp](source/src/goreskin.cpp) and [gore_programs.h](source/src/gore_programs.h). Where somebody's hollows are is written into a corner of their own record that no other program reads.
+- **The intestines.** Their shapes and pictures were made for this mod and are inside the plugin ([source/standalone/guts](source/standalone/guts)). They go straight to the graphics card as new models and textures. The loops that hang are swung by the plugin itself, not by the game. See [gibs.cpp](source/src/gibs.cpp) and [guttex.h](source/src/guttex.h).
 - **Not in a hurry.** The game makes those programs in its first two seconds, and ViceHook loads plugins after three. When the plugin comes too late, it has the game make the 21 once more. That takes 17 ms in all, spread over 21 frames.
 - **Native versions** draw from shaders they translated beforehand. Darner writes down the ones it lacks and translates them at its next start, so the plugin shows it the 21 first and only has people drawn with them once all are there. Where a version can't draw with a mod's shaders, the game's own stay.
 - No file of the game is changed on disk, and none is in here. The way to reach those programs is the one that [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) found.
@@ -107,6 +110,31 @@ Everything the plugin is made of is in [source](source). To build it, install Vi
 The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.com/ChuangHoward902/gta6-enhanced-gore/tree/v1.2).
 
 ## Changes
+
+**1.5.0**
+
+**New: real intestines**
+
+- Open bellies are filled with intestines made for this mod, instead of pieces of the game's own flesh. There are several ways they lie, so not everybody looks the same
+- Some of them hang out. They swing while a person moves, and lie still on the clothes when somebody is down or dead
+- Sometimes the large bowel is torn through and its end hangs loose
+- A wound in the back shows small bowel only
+
+**New: wounds open bit by bit**
+
+- The first hit shows a little of what is inside, the next one more, the third all of it, whatever the gun. Every place that is hit shows a little of its own. The switch is "Opens Bit by Bit"
+- A stab with a blade leaves a small cut with one loop of bowel hanging out
+
+**Better**
+
+- A ring of blood on the clothes, all around an open wound, and the insides lie deeper in the body
+- Explosions take arms and legs off people who are close, and they may survive it
+
+**Where the intestines don't show**
+
+- **Darner**: bodies open, but with the former pieces of flesh inside. It cannot take in the pictures of a mod
+- **Tequila native**: limbs and flesh only, as before
+- **vodka-rdna**: no longer tested. 1.4.4 was the last version I tried there
 
 **1.4.4**
 
@@ -213,7 +241,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.4.4.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.4/EnhancedGore-1.4.4.zip)**（469 KB）：外掛、簡短說明和授權條款。
+**[EnhancedGore-1.5.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.0/EnhancedGore-1.5.0.zip)**（12.6 MB）：外掛、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -227,13 +255,13 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 | 啟動器 | |
 |---|---|
-| vodka-rdna 1.4.2 | 測過，可以用 |
 | LARP 1.3.1（AMD 版） | 測過，可以用 |
 | LarpMoreBetter 0.8.1 | 測過，可以用 |
 | LarpMoreBetter 0.9.1（原生版） | 測過，可以用。要允許它邊玩邊編譯著色器才有凹陷和開腹，否則只有斷肢和血肉 |
-| Darner 2026.12.26.01 | 測過，可以用。第一次啟動只有斷肢和血肉，第二次起才有凹陷和開腹 |
+| Darner 2026.12.26.01 | 測過。會開腹和斷肢，但看不到新的腸子：它沒辦法讀取模組的貼圖，所以裡面還是以前的肉塊。第一次啟動只有斷肢和血肉，第二次起才有凹陷和開腹 |
 | Tequila 0.7.2（原生版） | 測過，斷肢和血肉可以用，沒有凹陷和開腹。它畫不出模組的著色器 |
 | 用 VISE 代替 ViceHook | 在 LarpMoreBetter 上用 2026 年 12 月 25 日的原始碼編譯測過，可以用 |
+| vodka-rdna | 不再測試。1.4.4 在 1.4.2 上可以用 |
 | VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
 | ReVIctory | 不確定。我手上唯一的版本不裝模組也會在我的顯示卡上當掉。它的著色器翻譯器接受模組的所有修改 |
 
@@ -261,13 +289,15 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 - **凹陷：** 打到軀幹，皮肉和衣服會往內凹，越打越深。
 - **打開肚子：** 霰彈槍、步槍、機槍、狙擊槍和左輪會把肚子打開，正面背面都可以。只有打到肚子或後腰才會開，胸口和肩膀只留彈孔。
-- **內臟：** 看得到軟組織、肌肉、腎臟和腸子，跟旁邊的衣服齊平，會跟著身體動。
+- **腸子：** 肚子裡是專門為這個模組做的小腸和大腸，中間有腎臟和撕開的肉，有好幾種排法。有些會垂在外面：人在動的時候會晃，倒地或死掉後就貼在衣服上不動。
+- **一點一點打開：** 第一槍露出一點，第二槍多一點，第三槍才全部露出來。有開關可以改成一次全開。
+- **血圈：** 打開的傷口周圍，衣服上有一圈血。
 - **倒地的人** 如果壓住傷口，從另一面打也會開，但比較小。
 - **斷肢：** 強力武器打中手臂或腿幾下就會斷（步槍 3 槍），手掌和腳掌任何槍 2 槍就斷，要幾槍可以自己調。斷掉的部位會順著子彈的方向飛，撞到身體或牆會停下來，連著袖子、褲管或鞋子留在地上。打中脖子時整顆頭會掉下來，直接打頭會爆掉。遊戲原本斷肢的濕黏聲已經拿掉，想要可以開回來。
 - **只剩骨頭：** 有時候是肉被打掉，只剩骨頭留在身上。
 - **斷腿不會死：** 會倒地、再也站不起來，但還活著，會掙扎和喊叫。想要斷腿就死的話有開關。
 - **車輛：** 時速 60 公里以上撞到人會斷手斷腳，越快斷越多，別人的車也算。速度可以自己調。
-- **刀和爆炸：** 第二刀會打開肚子，死掉的人也可以，手榴彈和其他爆炸也會。
+- **刀和爆炸：** 第二刀會打開一個小傷口，垂出一條小腸，死掉的人也可以。手榴彈和其他爆炸會炸開肚子，也會炸斷附近的人的手腳，人不一定會死。
 - **不再踩踏：** 手上拿刀、開山刀、鐵鎚或其他單手工具時，會直接打倒在地上的人。想要踩踏可以開回來。
 - **肉塊** 會噴出來留在地上，預設兩分鐘，最多十分鐘，最多 1000 塊。
 - **設定：** 哪些武器會開、打開和斷肢各要打幾下、裡面有什麼、肉塊和斷肢多少、斷肢飛多遠、多常只剩骨頭，都可以調。
@@ -292,6 +322,31 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.5.0**
+
+**新增：真正的腸子**
+
+- 打開的肚子裡是專門為這個模組做的腸子，不再是遊戲原本的肉塊。有好幾種排法，不會每個人都一樣
+- 有些會垂在外面：人在動的時候會晃，倒地或死掉後就貼在衣服上不動
+- 有時候大腸會斷掉，斷的那一頭垂在外面
+- 背後的傷口只看得到小腸
+
+**新增：傷口一點一點打開**
+
+- 第一槍只露出一點，第二槍多一點，第三槍才全部露出來，不管用什麼槍。打到別的位置，那裡也會露出一點。開關是「一點一點打開」
+- 刀子只會留下小傷口，垂出一條小腸
+
+**改進**
+
+- 打開的傷口周圍，衣服上有一圈血，裡面的東西也比以前深
+- 爆炸會炸斷附近的人的手腳，人不一定會死
+
+**看不到腸子的版本**
+
+- **Darner**：肚子會打開，但裡面還是以前的肉塊。它沒辦法讀取模組的貼圖
+- **Tequila 原生版**：跟以前一樣只有斷肢和血肉
+- **vodka-rdna**：不再測試，最後測過的是 1.4.4
 
 **1.4.4**
 
@@ -387,3 +442,5 @@ If you enjoy this mod, you can support me here / 喜歡這個模組的話，可�
 **Enhanced Gore 可以免費使用、分享和修改，但不能拿去賣。** 從 1.3 開始，它自己的檔案使用 [PolyForm Noncommercial License 1.0.0](LICENSE.md)。之前的版本維持當時的 MIT 授權。來自 Kerosene 和 ViceHook 的部分也維持 MIT，清單在 [THIRD-PARTY.txt](licences/THIRD-PARTY.txt)，完整條文在 [licences](licences)。
 
 <p align="center"><img src="pictures/cat.jpg" alt="A tortoiseshell cat sitting on a blue blanket, wide-eyed" width="360"></p>
+
+<p align="center">《天淨沙·秋思》<br>「枯藤老樹昏鴉，小橋流水人家，古道西風瘦馬。夕陽西下，斷腸人在天涯。」</p>

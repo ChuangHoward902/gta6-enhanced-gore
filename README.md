@@ -197,6 +197,8 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 - [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) by outcome, MIT, whose method of reaching the game's shader programs this mod follows
 - Leonida Continued by Project Leonida, for its notes on how the game's character models are built
 
+**Using the code in your own mod? Please credit Enhanced Gore by ChuangHoward902 and link to this page.**
+
 **Enhanced Gore itself is free to use, share and change, but not to sell.** From version 1.3 on, its own files are under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Earlier versions stay under the MIT licence they came with. What comes from Kerosene and ViceHook stays under MIT, too: [THIRD-PARTY.txt](licences/THIRD-PARTY.txt) says which files those are, and the full texts are in [licences](licences).
 
 Please report problems here, not to those projects. Not affiliated with Rockstar Games or Take-Two.
@@ -379,6 +381,8 @@ If you enjoy this mod, you can support me here / 喜歡這個模組的話，可�
 [☕ Ko-fi](https://ko-fi.com/howardtw)
 
 ## 授權
+
+**想把這裡的程式用在你自己的模組？請註明出處：Enhanced Gore，作者 ChuangHoward902，並附上這頁的連結。**
 
 **Enhanced Gore 可以免費使用、分享和修改，但不能拿去賣。** 從 1.3 開始，它自己的檔案使用 [PolyForm Noncommercial License 1.0.0](LICENSE.md)。之前的版本維持當時的 MIT 授權。來自 Kerosene 和 ViceHook 的部分也維持 MIT，清單在 [THIRD-PARTY.txt](licences/THIRD-PARTY.txt)，完整條文在 [licences](licences)。
 

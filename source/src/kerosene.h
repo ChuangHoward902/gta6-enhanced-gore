@@ -306,6 +306,8 @@ bool ready();                              // their file is loaded; asks for it 
 void use();                                // the next effect started is one of that file's
 void release();                            // not needed any more
 bool wear(const Object& o, Piece p);       // o draws this piece from now on; false: it stays what it is
+bool rest(const Object& o);                // o draws nothing till it wears something: it waits where somebody may see it
+bool plain(const Object& o);               // o draws what it is by itself again
 int models(uint64_t file, uint64_t* out, int most);  // the models in one of the game's files (by key); 0 while it isn't loaded
 }  // namespace gibs
 // Vehicle Mods (vehcustom.cpp, 0.10.2): live custom paint and nitrous through the game's own mod items.
@@ -1022,6 +1024,9 @@ void testReset();                         // the simulator: a new session
 namespace bodyshape {
 int buildMenu();                       // the Body Shape page (linked from the Wardrobe)
 bool supported(std::string* why = nullptr);
+// Whether the image at `base` is the game this was made for. The native versions that some layers make of it (LarpMoreBetter 0.9, Tequila, Darner) have
+// sections of their own behind the game's, so they're bigger, and everything of the game's is where it was. native: it's one of those.
+bool thisGame(uint64_t base, bool* native = nullptr);
 void tick(double now);                 // UI fiber, every frame: holds what is set (nothing when nothing is)
 void off();                            // Unload Kerosene: the character's own body back, settings saved
 void resetAll();                       // Reset Kerosene: both characters' own body, size, face, fit and bounce (saved)

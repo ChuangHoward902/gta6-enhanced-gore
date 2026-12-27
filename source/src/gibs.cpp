@@ -88,7 +88,16 @@ uintptr_t materialOf(uintptr_t model) {
 
 struct Made { uint64_t from[4] = {}; uint64_t* model = nullptr; };
 Made g_made[kPieces];
+Made g_nothing;  // the object's own model without a shape in it: what waits draws that
+constexpr size_t kRoom = 1 << 16;
 size_t g_used = 0;
+uint64_t* room(size_t words) {  // kept for good: the game may still draw it
+    static uint8_t* const all = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRoom, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!all || g_used + words * 8 > kRoom) return nullptr;
+    uint64_t* const w = reinterpret_cast<uint64_t*>(all + g_used);
+    g_used += words * 8;
+    return w;
+}
 
 // Our model of a piece for objects that draw `own`: made once, and again when the game has loaded either anew.
 uint64_t ours(Piece p, uintptr_t own) {
@@ -98,12 +107,10 @@ uint64_t ours(Piece p, uintptr_t own) {
     Made& m = g_made[p];
     const uint64_t from[4] = {piece, own, numbers, textures};
     if (m.model && !memcmp(m.from, from, sizeof from)) return reinterpret_cast<uint64_t>(m.model);
-    constexpr size_t kRoom = 1 << 16, group = kModelSize / 8, entry = group + kGroupSize / 8, material = entry + 2, buffers = material + kMaterialSize / 8, all = buffers + kBuffersSize / 8;
-    static uint8_t* const room = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRoom, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-    if (!room || g_used + all * 8 > kRoom) return 0;
-    uint64_t* const w = reinterpret_cast<uint64_t*>(room + g_used);
-    if (!peek(piece, w, kModelSize) || !peek(ptr(own + 0x10), w + group, kGroupSize) || !peek(mine, w + material, kMaterialSize) || !peek(ptr(mine + 0x30), w + buffers, kBuffersSize)) return 0;
-    g_used += all * 8;
+    constexpr size_t group = kModelSize / 8, entry = group + kGroupSize / 8, material = entry + 2, buffers = material + kMaterialSize / 8, all = buffers + kBuffersSize / 8;
+    if (g_used + all * 8 > kRoom) return 0;
+    uint64_t* const w = room(all);
+    if (!w || !peek(piece, w, kModelSize) || !peek(ptr(own + 0x10), w + group, kGroupSize) || !peek(mine, w + material, kMaterialSize) || !peek(ptr(mine + 0x30), w + buffers, kBuffersSize)) return 0;
     w[2] = reinterpret_cast<uint64_t>(w + group);
     w[group + 2] = reinterpret_cast<uint64_t>(w + entry);
     w[entry] = reinterpret_cast<uint64_t>(w + material);
@@ -113,6 +120,36 @@ uint64_t ours(Piece p, uintptr_t own) {
     memcpy(m.from, from, sizeof from);
     m.model = w;
     return reinterpret_cast<uint64_t>(w);
+}
+// `own` with none of its four levels of shapes (+0x50 on, {shapes, how many} each): nothing is drawn of it.
+uint64_t nothing(uintptr_t own) {
+    Made& m = g_nothing;
+    if (m.model && m.from[1] == own) return reinterpret_cast<uint64_t>(m.model);
+    constexpr size_t kLevels = 4, model = kModelSize / 8;
+    uint64_t* const w = room(model + kLevels * 2);
+    if (!w || !peek(own, w, kModelSize)) return 0;
+    for (size_t i = 0; i < kLevels; ++i) {
+        const uint64_t level = w[10 + i];
+        if (!level) continue;
+        uint64_t* const to = w + model + i * 2;
+        if (!peek(level, to, 16)) return 0;
+        to[1] &= ~0xFFFFull;
+        w[10 + i] = reinterpret_cast<uint64_t>(to);
+    }
+    m.from[1] = own, m.model = w;
+    return reinterpret_cast<uint64_t>(w);
+}
+// Where it's said what an object draws, 0 while nothing draws it; own: the model it has by itself, whatever it wears now.
+uintptr_t drawnBy(const Object& o, uint64_t* now, uint64_t* own) {
+    vmods::Info i;
+    if (!game::exists(o) || !vmods::inspect(o, &i) || !i.entity) return 0;
+    const uintptr_t handler = ptr(uintptr_t(i.entity) + 0x28);
+    if (!is(handler, kHandler)) return 0;
+    *now = *own = ptr(handler + 8);
+    for (const Made& m : g_made)
+        if (m.model && *now == reinterpret_cast<uint64_t>(m.model)) *own = m.from[1];
+    if (g_nothing.model && *now == reinterpret_cast<uint64_t>(g_nothing.model)) *own = g_nothing.from[1];
+    return is(*own, kModel) ? handler + 8 : 0;
 }
 bool put(uintptr_t a, uint64_t v) {
     __try {
@@ -134,23 +171,28 @@ int models(uint64_t file, uint64_t* out, int most) {
     return n;
 }
 bool wear(const Object& o, Piece p) {
-    vmods::Info i;
-    if (!game::exists(o) || !vmods::inspect(o, &i) || !i.entity) return false;
-    const uintptr_t handler = ptr(uintptr_t(i.entity) + 0x28);
-    if (!is(handler, kHandler)) return false;
-    uint64_t now = ptr(handler + 8);
-    for (const Made& m : g_made) {
-        if (!m.model || now != reinterpret_cast<uint64_t>(m.model)) continue;
-        if (&m == &g_made[p]) return true;
-        now = m.from[1];  // it's another piece now: from the model it had by itself
-        break;
-    }
-    if (!is(now, kModel)) return false;
-    const uint64_t to = ours(p, now);
-    return to && put(handler + 8, to);
+    uint64_t now = 0, own = 0;
+    const uintptr_t at = drawnBy(o, &now, &own);
+    if (!at) return false;
+    if (g_made[p].model && now == reinterpret_cast<uint64_t>(g_made[p].model)) return true;
+    const uint64_t to = ours(p, own);
+    return to && put(at, to);
+}
+bool rest(const Object& o) {
+    uint64_t now = 0, own = 0;
+    const uintptr_t at = drawnBy(o, &now, &own);
+    const uint64_t to = at ? nothing(own) : 0;
+    return to && (now == to || put(at, to));
+}
+bool plain(const Object& o) {
+    uint64_t now = 0, own = 0;
+    const uintptr_t at = drawnBy(o, &now, &own);
+    return at && (now == own || put(at, own));
 }
 #else
 bool wear(const Object&, Piece) { return false; }
+bool rest(const Object&) { return false; }
+bool plain(const Object&) { return false; }
 int models(uint64_t, uint64_t*, int) { return 0; }
 #endif
 }  // namespace gibs

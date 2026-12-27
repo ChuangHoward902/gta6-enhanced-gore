@@ -371,13 +371,7 @@ bool peek(uintptr_t a, void* out, size_t n) {
     }
 }
 template <class T> bool rd(uintptr_t a, T& v) { return a > 0x10000 && peek(a, &v, sizeof(T)); }
-bool readable(uintptr_t a, size_t n) {
-    if (a < 0x10000 || !n) return false;
-    MEMORY_BASIC_INFORMATION mi{};
-    if (!VirtualQuery(reinterpret_cast<const void*>(a), &mi, sizeof mi) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
-        return false;
-    return a + n <= reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize;
-}
+bool readable(uintptr_t a, size_t n) { return n && util::readable(a, n); }  // (VirtualQuery took up to 3 ms on Vodka: util.cpp)
 bool inImage(uintptr_t a) { return a >= g_base && a < g_base + kImageSize; }
 bool sigOk(const Sig& s) {
     uint8_t now[24] = {};
@@ -409,15 +403,16 @@ bool check() {
     if (g_state) return g_state > 0;
     g_state = -1;
     g_base = reinterpret_cast<uintptr_t>(getGameBase());
-    uint32_t pe = 0, stamp = 0, size = 0;
-    if (!g_base || !rd(g_base + 0x3C, pe) || pe < 0x40 || pe > 0x1000 || !rd(g_base + pe + 8, stamp) || !rd(g_base + pe + 0x18 + 0x38, size)) {
+    bool native = false;
+    if (!g_base || !readable(g_base, 0x400)) {
         g_why = "the game image can't be read";
         return false;
     }
-    if (stamp != KEROSENE_GAME_BUILD || size != kImageSize) {
+    if (!thisGame(g_base, &native)) {
         g_why = "needs game build 1.0.2.1";
         return false;
     }
+    if (native) util::log("bodyshape: a native version of the game");
     for (const Sig& s : kCoreSigs)
         if (!callable(s)) {
             g_why = "the game's body-shape routines aren't where 1.0.2.1 has them";
@@ -1680,6 +1675,38 @@ void applyPose(uintptr_t ped, const Shape& sh, double now, bool changed) {
 // ============================================================================================
 //  Public
 // ============================================================================================
+bool thisGame(uint64_t base, bool* native) {
+#if defined(_WIN32) && defined(_MSC_VER)
+    uint32_t pe = 0, stamp = 0, size = 0;
+    uint16_t sections = 0, optional = 0;
+    if (!rd(base + 0x3C, pe) || pe < 0x40 || pe > 0x1000 || !rd(base + pe + 8, stamp) || !rd(base + pe + 0x18 + 0x38, size) || stamp != KEROSENE_GAME_BUILD) return false;
+    if (native) *native = false;
+    if (!rd(base + pe + 6, sections) || !rd(base + pe + 0x14, optional) || sections > 96) return false;
+    // Not by the size: Tequila (0.7.2) writes the game's own there for as long as it loads mods, and we'd have made people of programs that it can't draw.
+    bool more = false;
+    for (size_t i = 0; i < sections; ++i) {
+        uint32_t at = 0;
+        if (rd(base + pe + 0x18 + optional + i * 40 + 12, at) && at >= kImageSize) more = true;
+    }
+    // Nor by the sections alone: Darner (2026.12.26) shows the game's own header, sections and all, as long as it runs. What Windows mapped behind the game's end stays.
+    MEMORY_BASIC_INFORMATION behind{};
+    if (VirtualQuery(reinterpret_cast<const void*>(base + kImageSize), &behind, sizeof behind) && behind.State == MEM_COMMIT && behind.Type == MEM_IMAGE &&
+        reinterpret_cast<uint64_t>(behind.AllocationBase) == base) more = true;
+    if (native) *native = more;
+    if (size == kImageSize && !more) return true;
+    // The game's own three big sections, first and as long as ever.
+    static constexpr struct { char name[8]; uint32_t size, at; } kOwn[] = {{".text", 0x05F3F966, 0x00001000}, {".rdata", 0x008A0C0C, 0x05F41000}, {".data", 0x043EC398, 0x067E2000}};
+    if (size < kImageSize || !more) return false;
+    for (size_t i = 0; i < std::size(kOwn); ++i) {
+        uint8_t now[16] = {};
+        if (!peek(base + pe + 0x18 + optional + i * 40, now, sizeof now) || memcmp(now, &kOwn[i], sizeof now)) return false;
+    }
+    return true;
+#else
+    if (native) *native = false;
+    return base != 0;
+#endif
+}
 bool supported(std::string* why) {
 #if defined(_WIN32) && defined(_MSC_VER)
     const bool ok = check();

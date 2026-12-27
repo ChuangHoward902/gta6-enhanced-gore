@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.4.3.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.3/EnhancedGore-1.4.3.zip)** (460 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.4.4.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.4/EnhancedGore-1.4.4.zip)** (469 KB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -25,11 +25,14 @@ That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but
 | vodka-rdna 1.4.2 | Tested, works |
 | LARP 1.3.1 for AMD | Tested, works |
 | LarpMoreBetter 0.8.1 | Tested, works |
+| LarpMoreBetter 0.9.1, native | Tested, works. Bodies only dent and open if it is allowed to compile shaders while you play; otherwise limbs and flesh |
+| Darner 2026.12.26.01 | Tested, works. The first start has limbs and flesh only; from the second start on, bodies dent and open too |
+| Tequila 0.7.2, native | Tested: limbs and flesh work, no dents or open bodies. It can't draw with the shaders of a mod |
 | VISE instead of ViceHook | Tested on LarpMoreBetter with a build of its source from December 25, 2026, works |
 | VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
 | ReVIctory | Not confirmed. The only version I have crashes on my card even without mods. Its shader translator accepts all of the mod's changes |
 
-Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.0, on one PC: Radeon RX 9070 XT, Ryzen 7 7800X3D, 64 GB DDR5-6000. Nothing in it is made for AMD only, but NVIDIA and Intel cards have not been tried.
+Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.0, on one PC: Radeon RX 9070 XT, Ryzen 7 7800X3D, 64 GB DDR5-6000. Nothing in it is made for AMD only, but NVIDIA and Intel cards have not been tried, on the native versions neither.
 
 ## Installation
 
@@ -75,8 +78,7 @@ To remove the mod, delete `EnhancedGore.asi` and `EnhancedGore.ini` from `mods`.
 - 160 pieces of flesh can lie around by default, 1,000 at the most. The game stops itself when it has too many objects, so the plugin gives its lists more room while it starts. On some PCs the game is faster than ViceHook, and then about 250 is the most for that run.
 - Eight limbs can lie around by default, 24 at the most: each is one more person for the game to draw.
 - Of people in vehicles, and when an explosion takes off more at once than the mod has ready, only the bone is left.
-- The limb of somebody you didn't aim at comes off about a tenth of a second after the hit.
-- Somebody dead for more than about ten seconds loses no more limbs to vehicles: a rule of the game.
+- The limb of somebody you didn't aim at is off at once, but you see it flying about a fifth of a second later.
 - Without a weapon in your hand, you still stomp.
 - Limbs and flesh on the ground have no physics: they can't be kicked or shot.
 - While somebody with an open wound is being shocked by a stun gun, the organs look far too big.
@@ -89,6 +91,7 @@ To remove the mod, delete `EnhancedGore.asi` and `EnhancedGore.ini` from `mods`.
 - **The limbs.** That routine only hides what comes off. So while you aim at somebody, an unseen stand-in puts on their look; in the frame of the hit it takes the place of their arm, leg or head, and nothing else of it is ever drawn. See [limbs.cpp](source/src/limbs.cpp).
 - **The bodies.** 21 compute programs of the game shape people, for the picture and for its ray tracing. The plugin adds a few instructions to each, which move the points of a body that lie in a hollow. Those instructions are ours: see [goreskin.cpp](source/src/goreskin.cpp) and [gore_programs.h](source/src/gore_programs.h). Where somebody's hollows are is written into a corner of their own record that no other program reads.
 - **Not in a hurry.** The game makes those programs in its first two seconds, and ViceHook loads plugins after three. When the plugin comes too late, it has the game make the 21 once more. That takes 17 ms in all, spread over 21 frames.
+- **Native versions** draw from shaders they translated beforehand. Darner writes down the ones it lacks and translates them at its next start, so the plugin shows it the 21 first and only has people drawn with them once all are there. Where a version can't draw with a mod's shaders, the game's own stay.
 - No file of the game is changed on disk, and none is in here. The way to reach those programs is the one that [VI-Ultrawide](https://github.com/outcome/VI-Ultrawide) found.
 
 ## Source
@@ -104,6 +107,22 @@ Everything the plugin is made of is in [source](source). To build it, install Vi
 The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.com/ChuangHoward902/gta6-enhanced-gore/tree/v1.2).
 
 ## Changes
+
+**1.4.4**
+
+**New: works on native versions of the game**
+
+- **Darner** (tested on 2026.12.26.01): everything works. Start the game twice: the first time you only get limbs and flesh, from the second start on bodies open too
+- **LarpMoreBetter 0.9.1**: works. Bodies only open if it is allowed to compile shaders while you play. Otherwise you get limbs and flesh
+- **Tequila native** (tested on 0.7.2): limbs and flesh only, no dents or open bodies
+
+**Fixed**
+
+- Limbs come off the moment they are hit, also on people who are moving
+- People who have been dead for more than 10 seconds can lose limbs too, and explosions tear limbs off dead bodies
+- Severed limbs can no longer be picked up and carried on your shoulder
+- No more piece of flesh hanging next to you in the air
+- Slightly less work for the CPU in the slowest frames
 
 **1.4.3**
 
@@ -192,7 +211,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.4.3.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.3/EnhancedGore-1.4.3.zip)**（460 KB）：外掛、簡短說明和授權條款。
+**[EnhancedGore-1.4.4.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.4.4/EnhancedGore-1.4.4.zip)**（469 KB）：外掛、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -209,11 +228,14 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 | vodka-rdna 1.4.2 | 測過，可以用 |
 | LARP 1.3.1（AMD 版） | 測過，可以用 |
 | LarpMoreBetter 0.8.1 | 測過，可以用 |
+| LarpMoreBetter 0.9.1（原生版） | 測過，可以用。要允許它邊玩邊編譯著色器才有凹陷和開腹，否則只有斷肢和血肉 |
+| Darner 2026.12.26.01 | 測過，可以用。第一次啟動只有斷肢和血肉，第二次起才有凹陷和開腹 |
+| Tequila 0.7.2（原生版） | 測過，斷肢和血肉可以用，沒有凹陷和開腹。它畫不出模組的著色器 |
 | 用 VISE 代替 ViceHook | 在 LarpMoreBetter 上用 2026 年 12 月 25 日的原始碼編譯測過，可以用 |
 | VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
 | ReVIctory | 不確定。我手上唯一的版本不裝模組也會在我的顯示卡上當掉。它的著色器翻譯器接受模組的所有修改 |
 
-用 ViceHook 0.29.2 和 0.33.0、Kerosene 0.14.5-alpha、ViceMenu 0.33.0 測過，都在同一台電腦：Radeon RX 9070 XT、Ryzen 7 7800X3D、64 GB DDR5-6000。沒有只給 AMD 用的東西，但 NVIDIA 和 Intel 沒有試過。
+用 ViceHook 0.29.2 和 0.33.0、Kerosene 0.14.5-alpha、ViceMenu 0.33.0 測過，都在同一台電腦：Radeon RX 9070 XT、Ryzen 7 7800X3D、64 GB DDR5-6000。沒有只給 AMD 用的東西，但 NVIDIA 和 Intel 沒有試過，原生版也一樣。
 
 ## 安裝
 
@@ -260,8 +282,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 地上的肉塊預設 160 塊，最多 1000 塊。畫面裡有幾百塊時會少幾張 fps。有些電腦遊戲跑得比 ViceHook 快，那一次最多大約 250 塊。
 - 地上的斷肢預設 8 個，最多 24 個，每個都等於讓遊戲多畫一個人。
 - 人在車裡，或爆炸一次炸斷太多時，只會剩骨頭，不會有斷肢掉出來。
-- 沒瞄準就打到的人，斷肢大約會晚 0.1 秒。
-- 死超過大約 10 秒的人，被車撞不會再斷，這是遊戲本身的規則。
+- 沒瞄準就打到的人，肢體當下就斷，但飛出去的那一截大約晚 0.2 秒才看得到。
 - 空手時還是會踩。
 - 地上的斷肢和肉塊沒有物理效果，踢不動也打不動。
 - 傷口打開的人被電擊槍電到時，內臟會變得很大。
@@ -269,6 +290,22 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.4.4**
+
+**新增：支援原生版遊戲**
+
+- **Darner**（用 2026.12.26.01 測過）：全部功能都能用。要啟動兩次：第一次只有斷肢和血肉，第二次起才有開腹
+- **LarpMoreBetter 0.9.1**：可以用。要允許它邊玩邊編譯著色器才有開腹，否則只有斷肢和血肉
+- **Tequila 原生版**（用 0.7.2 測過）：只有斷肢和血肉，沒有凹陷和開腹
+
+**修正**
+
+- 打中的瞬間肢體就斷，移動中的人也一樣
+- 死超過 10 秒的人也能斷肢，爆炸也會炸斷屍體的肢體
+- 斷肢不能再撿起來扛在肩上
+- 在空中時，旁邊不會再多一塊肉
+- 最慢的那些畫面，CPU 負擔稍微減少
 
 **1.4.3**
 

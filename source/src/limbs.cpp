@@ -153,6 +153,7 @@ struct Limb {
     int part = 0;
     const char* less = nullptr;  // from that bone on it was off before
     bool ours = false;        // we take it off, for `by`
+    bool early = false;       // theirs is gone since the hit: this one has flown for a while when it's seen first
     Ped by;
     uint32_t seed = 0;
     Vec knocked, speed;       // which way; how fast whoever lost it moved
@@ -178,6 +179,7 @@ struct Limb {
     float level = 0;          // the floor around where it left
     wound::Flight way;
     Object cut[kCut];
+    mutable uint32_t shown = 0;  // which of them are drawn by now
 };
 // A stand-in. While you aim at somebody one or two put on their look, less what hangs on a shoulder or, for a thigh or a neck, what is worn on the upper body.
 enum Dress { kPlain, kPutsOn, kTakesOff, kWorn };
@@ -224,6 +226,7 @@ void put(const Limb& l, Vec middle, const Axes& a, bool all = true) {
     for (int i = 0; i < kCut; ++i) {
         const Shown& c = kShown[i];
         if (!l.cut[i].valid()) continue;
+        if (!(l.shown >> i & 1) && (c.piece < 0 ? gibs::plain(l.cut[i]) : gibs::wear(l.cut[i], gibs::Piece(c.piece)))) l.shown |= 1u << i;
         const float size = c.size * float(int(thick * 200 + 0.5f)) / 200;
         const Vec from = one * std::cos(c.around) + two * std::sin(c.around);
         const Axes own = c.piece < 0 ? Axes{{from, wound::cross(out, from), out}} : Axes{{wound::cross(out, from), out, from}};  // its thin way out of the limb; or its long one
@@ -388,7 +391,7 @@ bool take(Limb& l, bool drawn) {
     const Part* part = partOf(l.part);
     const char* const head = l.part == 1 ? "SKEL_Head" : nullptr;
     bodyshape::Held now;
-    const bool still = game::exists(l.from) && metaped::pedObject(l.from) == l.fromObj && bodyshape::held(l.fromObj, &now) && bodyshape::onlyLimb(l.obj, part->bone[0], now, head, l.less, drawn);
+    const bool still = !l.early && game::exists(l.from) && metaped::pedObject(l.from) == l.fromObj && bodyshape::held(l.fromObj, &now) && bodyshape::onlyLimb(l.obj, part->bone[0], now, head, l.less, drawn);
     if (!still && !bodyshape::onlyLimb(l.obj, part->bone[0], l.held, head, l.less, drawn)) return false;
     const bodyshape::Held& h = still ? now : l.held;
     if (!shapeOf(h, l.part, l.less, &l.shape)) return false;
@@ -632,9 +635,11 @@ void bones(double now) {  // somebody may be gone, or the arm a hand's bone was 
             if (g_ready.empty()) continue;
             b.o = g_ready.back(), g_ready.pop_back();
             b.wait = 2;  // its size takes a frame
-            if (!gibs::wear(b.o, gibs::Piece(b.piece)) || !objsize::set(b.o, b.size)) drop(b.o), b.o = Object{};
+            if (!objsize::set(b.o, b.size)) drop(b.o), b.o = Object{};
         } else if (b.wait > 0) {
-            if (--b.wait == 0) hang(b, b.out);
+            if (--b.wait) continue;
+            hang(b, b.out);
+            if (!gibs::wear(b.o, gibs::Piece(b.piece))) drop(b.o), b.o = Object{};  // only now it's seen
         } else if (now >= b.lookAt) {
             if (ENTITY::IS_ENTITY_ATTACHED(b.o)) lay(b, now);
             else hang(b, b.now);  // one that was only just made may not hold the first time
@@ -671,11 +676,12 @@ bool step(Limb& l, double now, float dt, int i) {
     if (l.state == kThere) {  // Theirs goes and this one is there, in the same frame.
         if (!aim(l, l.way.from, l.knocked, l.seed)) return gone(l, now);
         if (l.ours && !wounds::comesOff(l.from, l.fromObj, l.part, l.knocked, l.by)) return false;
-        put(l, l.way.from, l.turned);
-        bleed(l, l.way.from, l.turned, 0.4f, 0.f);
+        if (l.early) l.t = std::min({float(now - l.lostAt), 0.5f, l.way.ends * 0.6f});
+        put(l, l.way.at(l.t), turnAt(l, l.t));
+        bleed(l, l.way.at(l.t), turnAt(l, l.t), 0.4f, 0.f);
         l.state = kFlies, g_bodiesAt = -1;
         static int told = 0;
-        if (told++ < 40) util::log("limbs: part %d is there %.0f ms after the hit (dressed %.0f, less %d things %.0f)", l.part, (now - l.lostAt) * 1000, (l.dressedAt - l.lostAt) * 1000, int(l.off.size()), (l.strippedAt - l.lostAt) * 1000);
+        if (told++ < 40) util::log("limbs: part %d%s is there %.0f ms after the hit (dressed %.0f, less %d things %.0f)", l.part, l.early ? ", off at once," : "", (now - l.lostAt) * 1000, (l.dressedAt - l.lostAt) * 1000, int(l.off.size()), (l.strippedAt - l.lostAt) * 1000);
         return true;
     }
     if (l.state == kFlies) {
@@ -719,9 +725,21 @@ bool step(Limb& l, double now, float dt, int i) {
             else l.slid = was, l.stuck = true;
         }
     }
+    const bool gone_ = l.part != 1 && l.cutIn <= 0 && astray(l, l.way.at(l.t) + l.slid, turnAt(l, l.t));
+    if ((gone_ || look) && ENTITY::IS_ENTITY_ATTACHED(l.copy)) {  // somebody took it all the same: it's not to be carried
+        const Ped me = game::me();
+        const bool yours = PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(me) == Entity(l.copy);
+        ENTITY::DETACH_ENTITY(l.copy, FALSE, FALSE);
+        ENTITY::FREEZE_ENTITY_POSITION(l.copy, TRUE);
+        ENTITY::SET_ENTITY_COLLISION(l.copy, FALSE, FALSE, FALSE);
+        if (yours) TASK::CLEAR_PED_TASKS(me, TRUE, FALSE);
+        put(l, l.way.at(l.t) + l.slid, turnAt(l, l.t));
+        static int told = 0;
+        if (told++ < 20) util::log("limbs: part %d was picked up%s: back on the ground", l.part, yours ? " by you" : "");
+    }
     if (l.part == 1) {
         put(l, l.way.at(l.t) + l.slid, turnAt(l, l.t), false);
-    } else if (l.cutIn <= 0 && astray(l, l.way.at(l.t) + l.slid, turnAt(l, l.t))) {
+    } else if (gone_) {
         put(l, l.way.at(l.t) + l.slid, turnAt(l, l.t));
         static int told = 0;
         if (told++ < 40) util::log("limbs: part %d was stood up by the game: back on the ground, %.1f s after it came down", l.part, now - l.since);
@@ -747,6 +765,13 @@ Vector3 below() {                   // where they wait: near enough to be kept b
     Vector3 v = game::coords(game::me());
     v.z -= 8;
     return v;
+}
+// In the air, on a bridge or a roof that is no hiding place: a helicopter had a trail of flesh behind it (LibertyCity, 2026-12-27). So what waits draws nothing.
+// piece: what it will be, -1 the game's own flesh. False: it can't be had.
+bool waits(const Object& o, int piece) {  // worker fiber; what draws an object may be there a frame or two after it
+    for (int k = 0; k < 20; ++k, WAIT(0))
+        if (gibs::rest(o) && (piece < 0 || (gibs::wear(o, gibs::Piece(piece)) && gibs::rest(o)))) return true;
+    return false;
 }
 // What the game can't make now isn't asked for again at once: every try costs a frame something.
 struct Later {
@@ -776,6 +801,9 @@ void stock(bool woman) {  // worker fiber
     AUDIO::STOP_PED_SPEAKING(p, TRUE);
     ENTITY::SET_ENTITY_HEALTH(p, 0, Entity{}, FALSE, FALSE);
     ENTITY::SET_ENTITY_INVINCIBLE(p, TRUE);
+    // The game takes a limb that lies there for somebody dead: you could put it over your shoulder, and then what you carried was a whole body, only not to be seen
+    // (LibertyCity, 2026-12-27). 1 to 47: all that may be done with who can be carried; the first says that there's something to say at all.
+    for (int flag = 1; flag < 48; ++flag) ENTITY::_SET_ENTITY_CARRYING_FLAG(p, flag, FALSE);
     Spare s{p, metaped::pedObject(p), woman, {}};
     // What sticks out at the cut. What draws an object may be there a frame or two after it. Without them it does without.
     const uint64_t mesh = util::modelKey(gibs::kObject);
@@ -783,13 +811,12 @@ void stock(bool woman) {  // worker fiber
     if (gibs::ready() && wounds::spare() > 40 && game::loadModel(mesh, 3000)) {
         game::createObjects(std::vector<uint64_t>(kCut, mesh), below(), &made3);
         game::releaseModel(mesh);
+        for (const Object& o : made3) gibs::rest(o);  // all at once, before the first is waited for
     }
     for (int i = 0; i < kCut && i < int(made3.size()); ++i) {
         if (!made3[size_t(i)].valid()) continue;
         ENTITY::SET_ENTITY_COLLISION(made3[size_t(i)], FALSE, FALSE, FALSE);
-        bool on = kShown[i].piece < 0;
-        for (int k = 0; k < 20 && !on; ++k) { on = gibs::wear(made3[size_t(i)], gibs::Piece(kShown[i].piece)); if (!on) WAIT(0); }
-        if (on) s.cut[i] = made3[size_t(i)];
+        if (waits(made3[size_t(i)], kShown[i].piece)) s.cut[i] = made3[size_t(i)];
         else game::deleteEntity(made3[size_t(i)]);
     }
     g_stockLater.went();
@@ -805,11 +832,11 @@ void stockBones(int n) {  // worker fiber
     if (!gibs::ready() || wounds::spare() < 40 || !game::loadModel(mesh, 3000)) return;
     game::createObjects(std::vector<uint64_t>(size_t(n), mesh), below(), &all);
     game::releaseModel(mesh);
+    for (const Object& o : all) gibs::rest(o);
     for (Object& o : all) {
         if (!o.valid()) continue;
         ENTITY::SET_ENTITY_COLLISION(o, FALSE, FALSE, FALSE);
-        bool on = false;
-        for (int k = 0; k < 20 && !on; ++k) { on = gibs::wear(o, gibs::BoneLong); if (!on) WAIT(0); }
+        const bool on = waits(o, gibs::BoneLong);
         if (on) g_bonesLater.went();
         if (on && era == g_era) g_ready.push_back(o);
         else game::deleteEntity(o);
@@ -901,37 +928,51 @@ void dressAhead(double now) {
             return;
         }
 }
+// Those that wait stay near you: one of them is looked at every now and then, not all in one frame (every question to the game costs, on some layers 25 us:
+// standing about, that was a longer frame twice a second). Taking more of them than needed and what is gone out of the list is keepReady's.
+void stayNear(double now) {
+    static double next = 0;
+    static size_t turn = 0;
+    const size_t all = g_spares.size() + g_ready.size();
+    if (now < next || !all) return;
+    next = now + 0.4 / double(all);
+    const size_t i = turn++ % all;
+    const Vector3 at = below();
+    if (i < g_spares.size()) {
+        Spare& s = g_spares[i];
+        if (!game::exists(s.p) || metaped::pedObject(s.p) != s.obj) {
+            remove(s.p, s.obj, s.cut);
+            g_spares.erase(g_spares.begin() + long(i));
+        } else if (game::dist(game::coords(s.p), at) >= 25.f) {
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(s.p, at, FALSE, FALSE, FALSE, -1.0f);
+            for (Object& o : s.cut)
+                if (o.valid()) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(o, at, FALSE, FALSE, FALSE, -1.0f), gibs::rest(o);
+        }
+    } else {
+        const size_t k = i - g_spares.size();
+        Object& o = g_ready[k];
+        if (!game::exists(o)) drop(o), g_ready.erase(g_ready.begin() + long(k));
+        else if (game::dist(game::coords(o), at) > 25.f) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(o, at, FALSE, FALSE, FALSE, -1.0f), gibs::rest(o);
+    }
+}
 void keepReady(double now) {
     static double look = 0;
+    stayNear(now);
     if (now < look) return;
     look = now + 0.4;
     if (const int n = wounds::takesLimbs(engine::weapon::held(toHandle(game::me())))) g_wantedAt = now, g_atOnce = n;
     if (now - g_fastAt < 1) g_wantedAt = now, g_atOnce = std::max(g_atOnce, 2);
     const bool wanted = now - g_wantedAt < kKept || now - g_lostAt < kKept;
-    const Vector3 at = below();
+    if (!wanted && !g_spares.empty()) {
+        for (Spare& s : g_spares) remove(s.p, s.obj, s.cut);
+        g_spares.clear();
+    }
+    if ((!wanted || g_bones <= 0) && !g_ready.empty()) {
+        for (Object& o : g_ready) drop(o);
+        g_ready.clear();
+    }
     int have[2] = {};
-    for (size_t i = g_spares.size(); i-- > 0;) {
-        Spare& s = g_spares[i];
-        if (!wanted || !game::exists(s.p) || metaped::pedObject(s.p) != s.obj) {
-            remove(s.p, s.obj, s.cut);
-            g_spares.erase(g_spares.begin() + long(i));
-            continue;
-        }
-        ++have[s.woman];
-        if (game::dist(game::coords(s.p), at) < 25.f) continue;
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(s.p, at, FALSE, FALSE, FALSE, -1.0f);
-        for (Object& o : s.cut)
-            if (o.valid()) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(o, at, FALSE, FALSE, FALSE, -1.0f);
-    }
-    for (size_t i = g_ready.size(); i-- > 0;) {
-        Object& o = g_ready[i];
-        if (wanted && g_bones > 0 && game::exists(o)) {
-            if (game::dist(game::coords(o), at) > 25.f) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(o, at, FALSE, FALSE, FALSE, -1.0f);
-            continue;
-        }
-        drop(o);
-        g_ready.erase(g_ready.begin() + long(i));
-    }
+    for (const Spare& s : g_spares) ++have[s.woman];
     if (!wanted || jobs::queued() > 0) return;
     if (g_bones > 0 && !g_boning && int(g_ready.size()) < kReady && gibs::ready() && now >= g_bonesLater.at) {
         g_boning = true;
@@ -1030,6 +1071,9 @@ bool flies(const Ped& p, uint64_t obj, int part, wound::Vec way, wound::Vec spee
         remove(oldest.copy, oldest.obj, oldest.cut);
         g_limbs.erase(g_limbs.begin());
     }
+    // One that hasn't their look yet takes a tenth of a second or more, and they'd run on with it that long (LibertyCity, 2026-12-27: limbs come off late, most of all
+    // off people who move). So theirs goes now.
+    if (l.ours && !l.worn && wounds::comesOff(p, obj, part, way, l.by)) l.ours = false, l.early = true;
     g_limbs.push_back(std::move(l));
     return true;
 }

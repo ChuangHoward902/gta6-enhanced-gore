@@ -195,16 +195,60 @@ const gore::Program* guardedProgram(const void* c, uint64_t size) {
         return nullptr;
     }
 }
+// Darner draws from programs that it translated before the game started. One that a mod brings is drawn with from the next start on: it writes down what the
+// device was asked for in vain, and then translates that. So there ours are only shown to the device first, and nobody is drawn with them until all are translated.
+bool g_asks = false;             // it's such a version
+thread_local bool t_asks = false;  // ours are being made on this thread
+uint32_t g_translated = 0;       // of ours; that thread's
+bool g_shown = false;            // from the next start on, then
+std::vector<std::vector<uint8_t>> g_others;  // what it has translated, as the device was asked for it
+std::vector<uint8_t> fileOf(const std::wstring& path) {
+    std::vector<uint8_t> all;
+    const HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return all;
+    LARGE_INTEGER size{};
+    DWORD got = 0;
+    if (GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart < (256 << 20)) {
+        all.resize(size_t(size.QuadPart));
+        if (!ReadFile(f, all.data(), DWORD(all.size()), &got, nullptr) || got != all.size()) all.clear();
+    }
+    CloseHandle(f);
+    return all;
+}
+// render.more.bin: "VICPSHD1", then each one behind its length. render.more.pack: "HUSTLER2", how many, 0, and 56 bytes for each form of each, its number first.
+void readOthers() {
+    wchar_t at[1024];
+    const HMODULE its = GetModuleHandleW(L"darner_native.dll");
+    const DWORD n = its ? GetModuleFileNameW(its, at, 1024) : 0;
+    if (!n || n >= 1024) return;
+    std::wstring folder(at, n);
+    folder.resize(folder.find_last_of(L"\\/") + 1);
+    const std::vector<uint8_t> asked = fileOf(folder + L"render.more.bin"), pack = fileOf(folder + L"render.more.pack");
+    if (asked.size() < 12 || memcmp(asked.data(), "VICPSHD1", 8) || pack.size() < 16 || memcmp(pack.data(), "HUSTLER2", 8)) return;
+    std::vector<uint64_t> made;
+    for (size_t i = 0; i < u32(&pack[8]) && 16 + (i + 1) * 56 <= pack.size(); ++i) made.push_back(u64(&pack[16 + i * 56]));
+    std::sort(made.begin(), made.end());
+    made.erase(std::unique(made.begin(), made.end()), made.end());
+    for (size_t p = 8; p + 4 <= asked.size();) {
+        const size_t len = u32(&asked[p]);
+        if (len > asked.size() - p - 4) break;
+        g_others.emplace_back(asked.begin() + long(p + 4), asked.begin() + long(p + 4 + len));
+        p += 4 + len;
+    }
+    if (made.size() < g_others.size()) g_others.clear();  // it couldn't translate one, and doesn't say here which
+}
 // The copy to hand over for the container at `c`, never freed (a layer may translate it later); null: hand over the game's.
 const uint8_t* swapped(const void* c, uint64_t size, uint64_t* newSize) {
-    const gore::Program* p = guardedProgram(c, size);
+    const gore::Program* p = g_asks && !t_asks ? nullptr : guardedProgram(c, size);
     if (!p) return nullptr;
     const std::vector<uint8_t> v = remade(static_cast<const uint8_t*>(c), size_t(size));
     auto* keep = v.empty() ? nullptr : static_cast<uint8_t*>(VirtualAlloc(nullptr, v.size(), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     if (!keep) return util::log("goreskin: %s isn't what was expected: left alone", p->name), nullptr;
     memcpy(keep, v.data(), v.size());
     *newSize = v.size();
+    if (g_asks && std::find(g_others.begin(), g_others.end(), v) != g_others.end()) g_translated |= 1u << uint32_t(p - gore::kPrograms);
     g_done.fetch_or(1u << uint32_t(p - gore::kPrograms));
+    if (g_asks) return keep;  // (whether they are drawn with is known when all have come by)
     for (uint32_t now = ~0u; now != g_done.load();) {  // they come by on several threads at once: the last one written has to be all of them
         now = g_done.load();
         char s[16];
@@ -219,7 +263,7 @@ struct Inside {
         static std::atomic<bool> told{false};
         if (g_done.load() == kAll) {  // all have come by
             giveBack();
-            if (!told.exchange(true)) util::log("goreskin: the %d programs that shape people know wounds now, %d ms after we came", gore::kProgramCount, int(GetTickCount64() - g_came));
+            if (!g_asks && !told.exchange(true)) util::log("goreskin: the %d programs that shape people know wounds now, %d ms after we came", gore::kProgramCount, int(GetTickCount64() - g_came));
         }
         g_inside.fetch_sub(1);
     }
@@ -300,7 +344,7 @@ void** methodsNow(const uint8_t* base) {
 void** importOf(uint8_t* base, uint32_t list) {
     __try {
         for (auto* d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + list); d->Name; ++d) {
-            if (_strnicmp(reinterpret_cast<char*>(base + d->Name), "d3d12", 5) || !d->OriginalFirstThunk) continue;
+            if (!d->OriginalFirstThunk) continue;  // (from whatever file: in a native version it's the layer's own)
             auto* name = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + d->OriginalFirstThunk);
             auto* at = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + d->FirstThunk);
             for (; name->u1.AddressOfData; ++name, ++at) {
@@ -333,6 +377,10 @@ constexpr uint32_t kImports = 0x06791AB4;
 // ones stay as they are: somebody may be drawing with them.
 constexpr uint32_t kMake = 0x0247FD30, kMethods = 0x061ECE00;  // bool (record); what every record begins with
 constexpr uint8_t kMakeBytes[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0xB8, 0x80, 0x20, 0x03, 0x00, 0xE8};
+bool canMake(const uint8_t* base) {  // a native version may have the layer's own there (E9 rel32 over the first instructions): the game calls it the same way
+    const int own = base[kMake] == 0xE9 ? 5 : 0;
+    return !memcmp(base + kMake + own, kMakeBytes + own, sizeof kMakeBytes - size_t(own));
+}
 constexpr size_t kRecordSize = 0x170, kWhich = 0x18, kSig = 0x118, kMade = 0x120;
 constexpr struct { uint32_t at; const char* name; } kGroups[] = {{0x078A9A00, "ped_skinning_cs"}, {0x0840DAA8, "bvh_skinning"}};  // where it keeps its two groups of them
 constexpr size_t kGroupCount = 0xCFA, kGroupName = 0xD08, kGroupRecords = 0xD48;
@@ -349,7 +397,7 @@ int g_againState = 0;  // 0 not looked, 1 at it, 2 done or not possible
 double g_againAt = 0;
 bool findRecords(const uint8_t* base) {
     __try {
-        if (memcmp(base + kMake, kMakeBytes, sizeof kMakeBytes)) return false;
+        if (!canMake(base)) return false;
         for (const auto& g : kGroups) {
             const uint8_t* set = *reinterpret_cast<const uint8_t* const*>(base + g.at);
             if (!set || strcmp(*reinterpret_cast<const char* const*>(set + kGroupName), g.name)) return false;
@@ -446,12 +494,25 @@ bool bound() {
 }
 }  // namespace
 
-static bool wanted() {
+enum { kNever, kAlways, kOnceTranslated };
+static int wanted() {
     char v[16] = {};
-    return !(GetEnvironmentVariableA("KEROSENE_GORE_SKIN", v, sizeof v) && v[0] == '0');
+    if (GetEnvironmentVariableA("KEROSENE_GORE_SKIN", v, sizeof v) && v[0] == '0') return kNever;
+    // A native version may have nothing but programs that were translated beforehand, and none for ours: nobody would be drawn. LarpMoreBetter says whether it
+    // translates others as well. Where nothing is known the game's stay, and only limbs come off.
+    static const int can = [] {
+        bool native = false;
+        if (!bodyshape::thisGame(reinterpret_cast<uint64_t>(getGameBase()), &native) || !native) return int(kAlways);
+        if (GetModuleHandleW(L"darner_native.dll")) return util::log("goreskin: Darner: it draws with others' programs from the next start on"), int(kOnceTranslated);
+        char only[16] = {};
+        const bool does = GetEnvironmentVariableA("LARP_SHADER_PACK_ONLY", only, sizeof only) && only[0] == '0';
+        util::log("goreskin: a native version of the game%s", does ? "" : " that has only its own programs: limbs and flesh only");
+        return int(does ? kAlways : kNever);
+    }();
+    return can;
 }
 void watch() {
-    if (handedOver() || !wanted()) return;  // a reload: the programs were made long ago
+    if (handedOver() || wanted() != kAlways) return;  // a reload: the programs were made long ago
     auto* base = reinterpret_cast<uint8_t*>(getGameBase());
     void** at = nullptr;
     if (base)
@@ -466,11 +527,12 @@ void watch() {
 bool ready() {
     static uint32_t told = ~0u;
     if (g_againState != 2) return false;  // (again() looks first whether they are, and is at it otherwise)
+    const bool records = bound();         // with or without them: what is done to a severed limb's copy hangs on it too (none stayed on Tequila)
     const uint32_t have = handedOver();
     if (have != told) told = have, util::log("goreskin: %d of %d programs know wounds", int(__popcnt(have)), gore::kProgramCount);
     for (int i = 0; i < gore::kProgramCount; ++i)  // those for the picture have to be there; without one for the ray tracing (bvh) only its shadow stays whole
         if (!(have >> i & 1) && strncmp(gore::kPrograms[i].name, "bvh_", 4)) return false;
-    return bound();
+    return records;
 }
 // Every frame, on the game's script thread, as long as the programs aren't in place: one of them a frame.
 void again(double now) {
@@ -479,10 +541,12 @@ void again(double now) {
     if (!g_againState) {
         g_againState = 2;
         if (handedOver() == kAll || !wanted() || !bodyshape::supported(nullptr)) return;
+        if (wanted() == kOnceTranslated) g_asks = true, readOthers();
         if (!findRecords(base)) return util::log("goreskin: the game made its programs before this came, and its records of them aren't where 1.0.2.1 has them");
         if (void** t = methodsNow(base)) take(t, "had");
         if (!g_table) return util::log("goreskin: the game made its programs before this came, and its device isn't to be found");
         g_againState = 1;
+        if (g_asks) giveBack();
         util::log("goreskin: the game made its programs before this came: it makes %d of them once more", gore::kProgramCount - int(__popcnt(handedOver())));
     }
     static double spent = 0, most = 0;
@@ -491,7 +555,9 @@ void again(double now) {
         if (a.made || !a.record || handedOver() >> k & 1) continue;
         const double from = util::now();
         for (int i = 0; i < 3; ++i) write(&g_table[kSlots[i]], &g_doors[i]);
+        t_asks = true;
         a.made = guardedMake(base, a.record);
+        t_asks = false;
         const double took = (util::now() - from) * 1000;
         spent += took, most = std::max(most, took);
         if (a.made && g_done.load() >> k & 1) return;  // the next one in the next frame
@@ -502,10 +568,24 @@ void again(double now) {
     }
     if (!g_againAt) g_againAt = now + 2.5;
     if (now < g_againAt) return;
+    if (g_asks) {
+        giveBack();
+        const bool all = g_translated == kAll && g_done.load() == kAll;
+        g_others = {};
+        if (!all) {
+            util::log("goreskin: Darner has translated %d of our %d programs: limbs and flesh only until the game's next start", int(__popcnt(g_translated)), gore::kProgramCount);
+            for (Again& a : g_again) a.made = nullptr;
+            g_shown = g_done.exchange(0) == kAll, g_againState = 2;
+            return;
+        }
+        char s[16];
+        snprintf(s, sizeof s, "%x", kAll);
+        SetEnvironmentVariableA(kEnv, s);
+    }
     const int n = putAgain();
     util::log("goreskin: %d programs made once more, %.0f ms in all, %.0f at most in a frame", n, spent, most);
 }
-bool late() { return g_againState != 1 && g_import && handedOver() != kAll; }
+bool late() { return g_shown || g_againState != 1 && g_import && handedOver() != kAll; }
 void set(uint64_t ped, const uint32_t* wounds, int n, uint32_t head) {
     int at = -1, top = g_top.load();
     for (int i = 0; i < top && at < 0; ++i)
@@ -523,7 +603,7 @@ void set(uint64_t ped, const uint32_t* wounds, int n, uint32_t head) {
     if (at >= top) g_top.store(at + 1, std::memory_order_release);
 }
 void shutdown() {
-    if (g_againState == 1) putAgain();  // the next one takes them for being in place
+    if (g_againState == 1 && !g_asks) putAgain();  // the next one takes them for being in place
     if (!g_doors) return;
     if (g_import && *g_import == &g_doors[kImport]) write(g_import, g_doors[kImport].was);
     giveBack();

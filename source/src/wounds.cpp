@@ -1023,12 +1023,45 @@ bool canTake() {
     if (!ok) ok = peek(g_base + kTake, a, sizeof a) && !memcmp(a, take, sizeof a) && peek(g_base + kRequest, b, sizeof b) && !memcmp(b, request, sizeof b) && peek(g_base + kMay, c, sizeof c) && !memcmp(c, kMayBytes, sizeof c) ? 1 : -1;
     return ok > 0;
 }
-bool mayLose(uint64_t obj) {
+bool lets(uint64_t obj) {  // the game, by itself
     __try {
         return obj && reinterpret_cast<bool (*)(uint64_t)>(g_base + kMay)(obj);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
+}
+// It takes nothing off who has been dead for ten seconds: bodies that lay there kept all they had, whatever hit them (LibertyCity, 2026-12-27). So for as long as we
+// ask, or have it take something, they died just now. The game's routine that tells how long ago it was knows where it's written.
+constexpr uint32_t kDeadFor = 0x004CB5D0;
+constexpr uint8_t kDeadForBytes[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0xE8}, kDeadForThen[] = {0x48, 0x85, 0xC0, 0x74, 0x15, 0x48, 0x8B, 0x70, 0x20, 0xE8}, kDeadForLast[] = {0x2B, 0x86, 0x00, 0x01, 0x00, 0x00};
+int32_t* diedJustNow(uint64_t obj, int32_t* was) {  // null: nothing changed; else what to put back there
+    static int ok = 0;
+    uint8_t is[36] = {};
+    if (!ok) ok = peek(g_base + kDeadFor, is, sizeof is) && !memcmp(is, kDeadForBytes, 6) && !memcmp(is + 10, kDeadForThen, 10) && !memcmp(is + 24, kDeadForLast, 6) ? 1 : -1;
+    if (ok < 0 || !obj) return nullptr;
+    __try {
+        const uint32_t who = *reinterpret_cast<uint32_t*>(obj + 0x9C);
+        const int32_t since = reinterpret_cast<int32_t (*)(uint32_t)>(g_base + kDeadFor)(who);
+        if (since <= 9000) return nullptr;
+        const uint64_t of = g_base + kDeadFor + 10 + int64_t(*reinterpret_cast<int32_t*>(g_base + kDeadFor + 6));
+        const uint64_t x = reinterpret_cast<uint64_t (*)(uint32_t)>(of)(who);
+        if (!x) return nullptr;
+        int32_t* const at = reinterpret_cast<int32_t*>(*reinterpret_cast<uint64_t*>(x + 0x20) + 0x100);
+        *was = *at;
+        *at += since;
+        return at;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+bool mayLose(uint64_t obj) {
+    if (lets(obj)) return true;
+    int32_t was = 0;
+    int32_t* const at = diedJustNow(obj, &was);
+    if (!at) return false;
+    const bool may = lets(obj);
+    *at = was;
+    return may;
 }
 uint64_t objOf(uint32_t who) {  // whom a request is about
     uintptr_t pool = 0, first = 0, flags = 0;
@@ -1052,7 +1085,7 @@ bool askedFor(uint8_t* r) {
     bool kept = false;
     __try {
         const uint64_t bits = *reinterpret_cast<uint64_t*>(r + 0x60);
-        if (!g_asks.load(std::memory_order_relaxed) || r[0x6D] || r[0x6E] || !bits || (bits & ~kParts) || !mayLose(objOf(*reinterpret_cast<uint32_t*>(r)))) return false;
+        if (!g_asks.load(std::memory_order_relaxed) || r[0x6D] || r[0x6E] || !bits || (bits & ~kParts) || !lets(objOf(*reinterpret_cast<uint32_t*>(r)))) return false;
         Asked a;
         a.who = *reinterpret_cast<uint32_t*>(r), a.bits = bits;
         memcpy(a.push, r + 0x10, sizeof a.push);
@@ -1202,8 +1235,7 @@ bool hasHead(const Ped& p) {
     return !metaped::read(p, &parts) || std::find(parts.begin(), parts.end(), util::joaat("heads")) != parts.end();
 }
 namespace {
-// The game takes this part off somebody; `push`: which way what flies goes.
-bool takeCall(uint64_t obj, int part, Vec push) {
+bool takeNow(uint64_t obj, int part, Vec push) {
     __try {
         const uintptr_t pool = *reinterpret_cast<uintptr_t*>(g_base + kPedPool);
         alignas(32) uint8_t r[0x100] = {};
@@ -1217,6 +1249,14 @@ bool takeCall(uint64_t obj, int part, Vec push) {
         g_faulted = true;
         return false;
     }
+}
+// The game takes this part off somebody; `push`: which way what flies goes.
+bool takeCall(uint64_t obj, int part, Vec push) {
+    int32_t was = 0;
+    int32_t* const at = lets(obj) ? nullptr : diedJustNow(obj, &was);
+    const bool off = takeNow(obj, part, push);
+    if (at) *at = was;
+    return off;
 }
 void limbHit(uint64_t obj, const Ped& p, uint64_t shooter, const bodyshape::BodyPlace& at, Gun gun, double now) {
     const int limb = at.limb == 1 && !limbs::ready(p) ? 0 : at.limb;  // a head that can't lie there bursts, wherever it was hit
@@ -1498,13 +1538,56 @@ void blades(double now) {
 // whoever loses health with one within reach was in it. Enough of it tears the belly open, front and back, and flesh flies every way.
 constexpr float kBlastReach = 7.f;   // metres
 constexpr int kBlastOpens = 40;      // health it costs to be torn open; less makes it deeper
+constexpr float kBlastDead = 4.5f;   // metres: the dead lose no health, and the game takes nothing off them: for them it's enough to lie near
+// Arms and legs of somebody that come off all at once, each with its chance; `along`: which way whatever took them went. How many did.
+int takeSome(const Ped& p, uint64_t obj, const float (&likely)[4], uint64_t had, Vec along, Vec speed, const Ped& by, wound::Dice& d, double now) {
+    int off = 0;
+    bool done[4] = {};
+    for (const float chance : likely) {
+        if (d.roll() >= chance) continue;
+        const float pick = d.roll();
+        int which = pick < 0.35f ? 3 : pick < 0.7f ? 2 : pick < 0.85f ? 1 : 0;  // legs more often: that's where a car hits
+        for (int i = 0; i < 4 && done[which]; ++i) which = (which + 1) % 4;
+        done[which] = true;
+        const float how = d.roll();
+        const int from = 3 + which * 3, part = from + (how < 0.45f ? 2 : how < 0.85f ? 1 : 0);
+        if ((had >> part & (7u >> (part % 3))) || limbs::waits(obj, part)) continue;  // it, or what it was on, is off
+        const Vec side{-along.y, along.x, 0};
+        const Vec way = wound::unit(along + side * d.about(0.7f) + Vec{0, 0, 0.15f + 0.3f * d.roll()}, along);
+        knocked(obj, way, now);
+        if (limbs::lost(p, obj, part, way, speed, had, &by) || comesOff(p, obj, part, way, by)) ++off;
+    }
+    return off;
+}
+// Somebody who was dead before it went off.
+void blastDead(const Ped& p, uint64_t obj, double now) {
+    if (!g_limbs || whoIs(p) == kNobody || !canTake() || !mayLose(obj)) return;
+    const Vector3 c = game::coords(p);
+    const auto in = [](float x, float y, float z, float r) { return FIRE::IS_EXPLOSION_IN_SPHERE(-1, Vector3{x, y, z}, r) != FALSE; };
+    Vec from{};  // where it was: the game only says whether there's one in a sphere
+    for (const Vec to : {Vec{1, 0, 0}, Vec{-1, 0, 0}, Vec{0, 1, 0}, Vec{0, -1, 0}})
+        if (in(c.x + to.x * kBlastDead, c.y + to.y * kBlastDead, c.z, kBlastDead)) from = from + to;
+    static uint32_t seed = 0;
+    wound::Dice d(uint32_t(int64_t(now * 1000)) + ++seed * 131);
+    const float any = d.roll() * 6.2831853f, close = in(c.x, c.y, c.z, 1.5f) ? 1.f : in(c.x, c.y, c.z, 3.f) ? 0.5f : 0.f;
+    const float likely[] = {0.6f + 0.4f * close, 0.2f + 0.6f * close, 0.5f * close, 0.35f * close};
+    const int off = takeSome(p, obj, likely, offOf(obj), wound::unit(Vec{} - from, {std::cos(any), std::sin(any), 0}), {0, 0, 0}, game::me(), d, now);
+    static int told = 0;
+    if (told++ < 40) util::log("wounds: a blast by somebody dead%s: %d off", close == 1 ? ", right there" : close > 0 ? ", near" : "", off);
+}
 void blasts(double now) {
     static std::vector<Soul> had;       // what everybody had when it went off
     static std::vector<uint64_t> done;  // each once a blast
     static double until = 0;
     const Vector3 me = game::coords(game::me());
     if (FIRE::IS_EXPLOSION_IN_SPHERE(-1, me, 120.f)) {
-        if (now >= until) done.clear(), had = g_souls;
+        if (now >= until) {
+            done.clear(), had = g_souls;
+            for (const Ped& p : around({me}, 120.f)) {  // the dead aren't among those
+                if (std::any_of(g_souls.begin(), g_souls.end(), [&p](const Soul& s) { return s.p == p; }) || !ENTITY::IS_ENTITY_DEAD(p)) continue;
+                if (const uint64_t obj = metaped::pedObject(p)) had.push_back(Soul{p, obj, {}, 0, 0});
+            }
+        }
         until = now + 0.5;
     }
     if (now >= until) return;
@@ -1513,8 +1596,10 @@ void blasts(double now) {
         const uint64_t obj = was.obj;
         if (std::find(done.begin(), done.end(), obj) != done.end()) continue;
         const int hp = ENTITY::GET_ENTITY_HEALTH(p), lost = was.hp - hp;
-        if (lost <= 0 || metaped::pedObject(p) != obj || limbs::is(p) || !FIRE::IS_EXPLOSION_IN_SPHERE(-1, game::coords(p), kBlastReach)) continue;
+        const bool corpse = was.hp <= 0;
+        if ((lost <= 0 && !corpse) || metaped::pedObject(p) != obj || limbs::is(p) || !FIRE::IS_EXPLOSION_IN_SPHERE(-1, game::coords(p), corpse ? kBlastDead : kBlastReach)) continue;
         done.push_back(obj);
+        if (corpse) blastDead(p, obj, now);
         const bool dead = hp <= 0 || ENTITY::IS_ENTITY_DEAD(p), torn = dead || lost >= kBlastOpens;
         const bool yours = ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, game::me(), TRUE, FALSE) != FALSE;
         Person* x = belly(p, obj, Gun{torn ? 24.f : 1.f, true}, !dead && !yours, now);
@@ -1647,23 +1732,7 @@ void ram(const Near& n, const Ram& r, int hp, double now) {
     const Vector3 v = vh::invoke<Vector3>(0x95BE623A0D24F67Eull, n.p, FALSE);  // GET_ENTITY_SPEED_VECTOR
     const float speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), slow = speed > 14 ? 14 / speed : 1.f;
     const uint64_t had = offOf(obj);
-    int off = 0;
-    bool done[4] = {};
-    for (const float chance : likely) {
-        if (d.roll() >= chance) continue;
-        const float pick = d.roll();
-        int which = pick < 0.35f ? 3 : pick < 0.7f ? 2 : pick < 0.85f ? 1 : 0;  // legs more often: that's where it hits
-        for (int i = 0; i < 4 && done[which]; ++i) which = (which + 1) % 4;
-        done[which] = true;
-        const float how = d.roll();
-        const int from = 3 + which * 3, part = from + (how < 0.45f ? 2 : how < 0.85f ? 1 : 0);
-        if ((had >> part & (7u >> (part % 3))) || limbs::waits(obj, part)) continue;  // it, or what it was on, is off
-        const Vec side{-r.way.y, r.way.x, 0};
-        const Vec way = wound::unit(r.way + side * d.about(0.7f) + Vec{0, 0, 0.15f + 0.3f * d.roll()}, r.way);
-        knocked(obj, way, now);
-        const Ped by = r.yours ? game::me() : n.p;
-        if (limbs::lost(n.p, obj, part, way, {v.x * slow, v.y * slow, v.z * slow}, had, &by) || comesOff(n.p, obj, part, way, by)) ++off;
-    }
+    const int off = takeSome(n.p, obj, likely, had, r.way, {v.x * slow, v.y * slow, v.z * slow}, r.yours ? game::me() : n.p, d, now);
     if (off) {
         const Vector3 c = game::coords(n.p);
         burst(n.p, {c.x, c.y, c.z}, r.way, kLimb);

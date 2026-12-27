@@ -125,10 +125,15 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 - The first hit shows a little of what is inside, the next one more, the third all of it, whatever the gun. Every place that is hit shows a little of its own. The switch is "Opens Bit by Bit"
 - A stab with a blade leaves a small cut with one loop of bowel hanging out
 
+**New: explosions tear living people apart**
+
+- Grenades and other blasts take arms and legs off whoever is close, also when they survive. Before, only those who died lost any
+- Within 1.5 m of the blast it is at least one limb, up to three. Up to 3 m it is one time in two, farther away none
+- Whoever loses an arm can still run. Whoever loses a leg lies there alive
+
 **Better**
 
 - A ring of blood on the clothes, all around an open wound, and the insides lie deeper in the body
-- Explosions take arms and legs off people who are close, and they may survive it
 
 **Where the intestines don't show**
 
@@ -337,10 +342,15 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 第一槍只露出一點，第二槍多一點，第三槍才全部露出來，不管用什麼槍。打到別的位置，那裡也會露出一點。開關是「一點一點打開」
 - 刀子只會留下小傷口，垂出一條小腸
 
+**新增：爆炸會炸斷活人的手腳**
+
+- 手榴彈和其他爆炸會炸斷附近的人的手腳，沒死的人也會。以前只有被炸死的人才會斷
+- 離爆炸 1.5 公尺內至少斷一肢，最多三肢；3 公尺內有一半機率；更遠就不會斷
+- 斷手的人還能跑，斷腿的人會活著倒在地上
+
 **改進**
 
 - 打開的傷口周圍，衣服上有一圈血，裡面的東西也比以前深
-- 爆炸會炸斷附近的人的手腳，人不一定會死
 
 **看不到腸子的版本**
 

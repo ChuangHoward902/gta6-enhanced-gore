@@ -485,6 +485,12 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 If you enjoy this mod, you can support me here / 喜歡這個模組的話，可以請我喝杯咖啡：  
 [☕ Ko-fi](https://ko-fi.com/howardtw)
 
+Crypto / 加密貨幣：
+
+- **USDT (BNB Smart Chain):** `0x3714b024edee0868265581AdF2f049fd2418B508`
+- **ETH:** `0x3714b024edee0868265581AdF2f049fd2418B508`
+- **BTC:** `bc1q662mffprwuyg2wsj8lkj854dngwcgq5vu3p050`
+
 ## 授權
 
 **想把這裡的程式用在你自己的模組？請註明出處：Enhanced Gore，作者 ChuangHoward902，並附上這頁的連結。**

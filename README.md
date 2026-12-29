@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.5.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.0/EnhancedGore-1.5.0.zip)** (12.6 MB): the plugin, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.5.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.1/EnhancedGore-1.5.1.zip)** (12.8 MB): the plugin, its updater, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -30,7 +30,7 @@ That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but
 | VISE instead of ViceHook | Tested on LarpMoreBetter with a build of its source from December 25, 2026, works |
 | vodka-rdna | No longer tested. Version 1.4.4 worked on 1.4.2 |
 | VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
-| ReVIctory | Not confirmed. The only version I have crashes on my card even without mods. Its shader translator accepts all of the mod's changes |
+| ReVIctory | No longer supported or tested |
 
 Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.0, on one PC: Radeon RX 9070 XT, Ryzen 7 7800X3D, 64 GB DDR5-6000. Nothing in it is made for AMD only, but NVIDIA and Intel cards have not been tried, on the native versions neither.
 
@@ -39,6 +39,8 @@ Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.
 1. Close the game.
 2. Put `EnhancedGore.asi` into the `mods` folder where `ViceHook.dll` is. With VISE, put it into the `plugins` folder beside `vise_core.dll` instead.
 3. Start the game.
+
+**Updating, from 1.5.1 on:** put `EnhancedGore-update.cmd` from the download beside `EnhancedGore.asi`. To update, close the game and double-click it. It asks before it changes anything, checks the download and keeps the old file as `EnhancedGore.asi.old`. By hand: replace `EnhancedGore.asi`. Your settings stay either way.
 
 **To check that it works:** press **Delete** in the game. "People With Wounds" should show `0 / 40`.
 
@@ -110,6 +112,22 @@ Everything the plugin is made of is in [source](source). To build it, install Vi
 The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.com/ChuangHoward902/gta6-enhanced-gore/tree/v1.2).
 
 ## Changes
+
+**1.5.1**
+
+**Fixed**
+
+- **LarpMoreBetter 0.9.1**: the game did not start when the mod was in the `mods` folder together with VISE
+- Clothes, hats and glasses no longer float beside you in free fall
+
+**New: an updater**
+
+- `EnhancedGore-update.cmd` is in the download. Put it beside `EnhancedGore.asi`, and later double-click it with the game closed: it gets the newest version from GitHub, checks it and replaces the plugin. The old file and your settings stay. It is optional
+- To get this version you still have to download it by hand
+
+**No longer supported**
+
+- **ReVIctory** and **vodka-rdna**: I do not test there any more
 
 **1.5.0**
 
@@ -246,7 +264,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.5.0.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.0/EnhancedGore-1.5.0.zip)**（12.6 MB）：外掛、簡短說明和授權條款。
+**[EnhancedGore-1.5.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.1/EnhancedGore-1.5.1.zip)**（12.8 MB）：外掛、更新工具、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -268,7 +286,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 | 用 VISE 代替 ViceHook | 在 LarpMoreBetter 上用 2026 年 12 月 25 日的原始碼編譯測過，可以用 |
 | vodka-rdna | 不再測試。1.4.4 在 1.4.2 上可以用 |
 | VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
-| ReVIctory | 不確定。我手上唯一的版本不裝模組也會在我的顯示卡上當掉。它的著色器翻譯器接受模組的所有修改 |
+| ReVIctory | 不再支援，也不再測試 |
 
 用 ViceHook 0.29.2 和 0.33.0、Kerosene 0.14.5-alpha、ViceMenu 0.33.0 測過，都在同一台電腦：Radeon RX 9070 XT、Ryzen 7 7800X3D、64 GB DDR5-6000。沒有只給 AMD 用的東西，但 NVIDIA 和 Intel 沒有試過，原生版也一樣。
 
@@ -277,6 +295,8 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 1. 關掉遊戲。
 2. 把 `EnhancedGore.asi` 放進 `mods` 資料夾，就是 `ViceHook.dll` 在的那個。用 VISE 的話，改放進 `vise_core.dll` 旁邊的 `plugins` 資料夾。
 3. 開遊戲。
+
+**以後更新：** 把下載檔案裡的 `EnhancedGore-update.cmd` 放在 `EnhancedGore.asi` 旁邊，關掉遊戲點兩下就會更新。它會先問你，也會保留舊檔案。也可以自己下載後換掉 `EnhancedGore.asi`。
 
 **確認有沒有成功：** 在遊戲裡按 **Delete**，「People With Wounds」要顯示 `0 / 40`。
 
@@ -327,6 +347,22 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+**1.5.1**
+
+**修正**
+
+- **LarpMoreBetter 0.9.1**：模組和 VISE 一起放在 `mods` 資料夾時，遊戲開不起來
+- 自由落體時，衣服、帽子和眼鏡不會再飄在你旁邊
+
+**新增：更新工具**
+
+- 下載的檔案裡有 `EnhancedGore-update.cmd`。把它放在 `EnhancedGore.asi` 旁邊，以後關掉遊戲點兩下，就會從 GitHub 抓最新版，檢查後換掉外掛。舊檔案和你的設定都會留著。不用它也可以
+- 這一版還是要自己下載
+
+**不再支援**
+
+- **ReVIctory** 和 **vodka-rdna**：我不會再測試
 
 **1.5.0**
 

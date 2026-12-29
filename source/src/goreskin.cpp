@@ -495,14 +495,20 @@ bool bound() {
 }  // namespace
 
 enum { kNever, kAlways, kOnceTranslated };
+static bool nativeVersion() {
+    static const bool is = [] {
+        bool native = false;
+        return bodyshape::thisGame(reinterpret_cast<uint64_t>(getGameBase()), &native) && native;
+    }();
+    return is;
+}
 static int wanted() {
     char v[16] = {};
     if (GetEnvironmentVariableA("KEROSENE_GORE_SKIN", v, sizeof v) && v[0] == '0') return kNever;
     // A native version may have nothing but programs that were translated beforehand, and none for ours: nobody would be drawn. LarpMoreBetter says whether it
     // translates others as well. Where nothing is known the game's stay, and only limbs come off.
     static const int can = [] {
-        bool native = false;
-        if (!bodyshape::thisGame(reinterpret_cast<uint64_t>(getGameBase()), &native) || !native) return int(kAlways);
+        if (!nativeVersion()) return int(kAlways);
         if (GetModuleHandleW(L"darner_native.dll")) return util::log("goreskin: Darner: it draws with others' programs from the next start on"), int(kOnceTranslated);
         char only[16] = {};
         const bool does = GetEnvironmentVariableA("LARP_SHADER_PACK_ONLY", only, sizeof only) && only[0] == '0';
@@ -514,6 +520,14 @@ static int wanted() {
 void watch() {
     if (handedOver() || wanted() != kAlways) return;  // a reload: the programs were made long ago
     auto* base = reinterpret_cast<uint8_t*>(getGameBase());
+    // A native version's imports are left alone: LarpMoreBetter 0.9.1 looks at them while it starts, and doesn't start the game when one isn't its own. Under VISE
+    // we can be here before that (issue 7). What the game makes before its device is there to be watched, it makes once more later (again()).
+    if (nativeVersion()) {
+        g_came = GetTickCount64();
+        if (void** t = methodsNow(base)) take(t, "had");
+        else util::log("goreskin: the game has no device yet: its programs are made once more when it runs");
+        return;
+    }
     void** at = nullptr;
     if (base)
         for (uint32_t list : {listed(base), kImports})
@@ -541,8 +555,13 @@ void again(double now) {
     if (!g_againState) {
         g_againState = 2;
         if (handedOver() == kAll || !wanted() || !bodyshape::supported(nullptr)) return;
-        if (wanted() == kOnceTranslated) g_asks = true, readOthers();
-        if (!findRecords(base)) return util::log("goreskin: the game made its programs before this came, and its records of them aren't where 1.0.2.1 has them");
+        if (wanted() == kOnceTranslated && !g_asks) g_asks = true, readOthers();
+        static double s_first = 0;
+        if (!findRecords(base)) {
+            if (!s_first) s_first = now;
+            if (nativeVersion() && now - s_first < 30) return void(g_againState = 0);  // (it may be at them still)
+            return util::log("goreskin: the game made its programs before this came, and its records of them aren't where 1.0.2.1 has them");
+        }
         if (void** t = methodsNow(base)) take(t, "had");
         if (!g_table) return util::log("goreskin: the game made its programs before this came, and its device isn't to be found");
         g_againState = 1;

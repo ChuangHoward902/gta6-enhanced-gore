@@ -161,6 +161,7 @@ struct Limb {
     double lostAt = 0, since = 0, lookAt = 0;
     std::vector<metaped::Component> before;  // what the stand-in wore
     bool worn = false;        // it has their look
+    int unseen = 0;           // frames till the game draws it, when it wasn't shown while it waited
     int cutIn = 3;            // frames till what shows at the cut has its size
     std::vector<uint32_t> off;  // what isn't the limb's and was asked to go
     double dressedAt = 0, strippedAt = 0;
@@ -195,6 +196,7 @@ struct Spare {
     std::vector<metaped::Component> before;  // what it wore
     std::vector<uint32_t> off;               // what goes
     double since = 0, wanted = 0;
+    bool shown = false;
 };
 std::vector<Limb> g_limbs;
 std::vector<Spare> g_spares;
@@ -670,6 +672,7 @@ bool step(Limb& l, double now, float dt, int i) {
         if (goes && now - l.lostAt < kLate * 0.6) return true;
         if (!l.strippedAt) l.strippedAt = now;
         if (!bodyshape::holdsCopies()) return gone(l, now);
+        if (l.unseen > 0) return --l.unseen, true;
         if (!take(l, true)) return true;
         l.state = kThere;
     }
@@ -821,7 +824,7 @@ void stock(bool woman) {  // worker fiber
     }
     g_stockLater.went();
     if (era != g_era) return remove(s.p, s.obj, s.cut);
-    ENTITY::SET_ENTITY_VISIBLE(s.p, TRUE);  // the game draws somebody only some frames after they're shown: so it's shown now, and nothing of it is drawn
+    ENTITY::SET_ENTITY_VISIBLE(s.p, FALSE);  // (till showSpares)
     g_spares.push_back(s);
 }
 void stockBones(int n) {  // worker fiber
@@ -955,6 +958,24 @@ void stayNear(double now) {
         else if (game::dist(game::coords(o), at) > 25.f) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(o, at, FALSE, FALSE, FALSE, -1.0f), gibs::rest(o);
     }
 }
+// Whoever has all bones hidden isn't quite gone: cloth that hangs loose doesn't go by them, and a knot of it stays where the stand-in waits. In free fall the user saw
+// that beside them all the time (2026-12-29). So while no ground is between you and them they aren't shown at all. The game draws somebody only some frames after
+// they're shown: a limb that is needed then (flies) waits these frames.
+constexpr int kTillDrawn = 4;
+void showSpares(double now) {
+    static double look = 0;
+    static bool solid = false;
+    if (g_spares.empty()) return;
+    if (now >= look || now < look - 1) {
+        look = now + 0.3;
+        const Vector3 me = game::coords(game::me());
+        float z = 0;
+        Vec up;
+        solid = wounds::ground({me.x, me.y, me.z + 0.2f}, &z, &up) && me.z - z < 4.f;
+    }
+    for (Spare& s : g_spares)
+        if (s.shown != solid) ENTITY::SET_ENTITY_VISIBLE(s.p, s.shown = solid);
+}
 void keepReady(double now) {
     static double look = 0;
     stayNear(now);
@@ -1050,6 +1071,7 @@ bool flies(const Ped& p, uint64_t obj, int part, wound::Vec way, wound::Vec spee
     if (!best) return false;
     Spare& x = g_spares[s];
     Limb l;
+    if (!x.shown) ENTITY::SET_ENTITY_VISIBLE(x.p, TRUE), x.shown = true, l.unseen = kTillDrawn;
     std::string why;
     if (!bodyshape::held(obj, &l.held)) return util::log("limbs: part %d: no way to see how it's held", part), false;
     if (best >= 6) l.before = x.before, l.off = x.off, l.worn = x.dress != kPutsOn, l.dressedAt = l.worn ? now : 0;
@@ -1095,7 +1117,7 @@ bool lost(const Ped& p, uint64_t obj, int part, wound::Vec way, wound::Vec speed
 void tick(double now) {
 #if defined(_WIN32) && defined(_MSC_VER)
     if (g_on || g_bones > 0) keepReady(now);
-    if (g_on && !g_spares.empty()) dressAhead(now);
+    if (g_on && !g_spares.empty()) dressAhead(now), showSpares(now);
     if (!g_bared.empty()) bones(now);
     if (g_limbs.empty()) return;
     const float dt = std::min(0.1f, std::max(0.f, MISC::GET_FRAME_TIME()));

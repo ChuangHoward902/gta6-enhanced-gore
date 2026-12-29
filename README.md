@@ -113,6 +113,8 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 
 ## Changes
 
+Enhanced Gore now does what I set out to make, so updates will come a bit more slowly from here on. The mod isn't abandoned: I'll still fix serious bugs when I can. Thank you all for the feedback and support :)
+
 **1.5.1**
 
 **Fixed**
@@ -347,6 +349,8 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 - 只能用在單人模式。
 
 ## 更新紀錄
+
+這個模組已經達到我想要的目標，之後更新會慢一點。不是棄坑，有嚴重的問題我還是會盡量修。謝謝大家的回饋和支持 :)
 
 **1.5.1**
 

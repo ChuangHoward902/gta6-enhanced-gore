@@ -1133,6 +1133,7 @@ void shutdown();                       // DllMain detach: nobody marked any more
 int staysFor();                        // seconds flesh lies on the ground
 int takesLimbs(uint32_t weapon);       // how many limbs it may well take off at once: 0 none, 1 a gun, 3 what blows up
 bool hasHead(const Ped& p);
+void burstDetached(const Ped& p, wound::Vec at, wound::Vec out, int tier = 1, float scale = 1.f);  // a detached limb shot apart: tier 0 hand/foot, 1 forearm/calf, 2 upper arm/thigh; scale chunk size
 bool may(const Ped& p);                // somebody who may have wounds at all: never a child, an animal, you or your guards
 float floorNear(wound::Vec at, float from);  // the floor around a place, asked for from that height
 bool floorAt(wound::Vec* at, float from, wound::Vec near_, float level, float* z, wound::Vec* up);  // the ground where something from there comes to lie; `at` moves off what is only small
@@ -1156,6 +1157,7 @@ bool is(const Entity& e);              // one of them: a person to the game, onl
 bool lost(const Ped& p, uint64_t obj, int part, wound::Vec way, wound::Vec speed, uint64_t had, const Ped* by = nullptr);
 void expect(const Ped* p, uint64_t obj, double now);  // a fast vehicle is about to run into them (null: into anybody): what comes off is made ready
 bool waits(uint64_t obj, int part);    // that arm, leg or head is about to
+bool shot(const Ped& p, const float at[3], uint64_t shooter, double now);  // a bullet hit a detached limb
 void leave();                          // every frame, whether anything is on or not: copies that were deleted are let go of once they're gone
 void tick(double now);
 void clear();

@@ -204,10 +204,13 @@ std::string languageNow() {
     if (more("language") != "auto") return more("language");
     util::Ini ini;
     if (ini.load(util::moduleDir() + L"Kerosene\\settings.ini"))
-        if (const std::string l = ini.get("language"); !l.empty()) return l == "zh-CN" ? "zh-TW" : l;  // the one Chinese here
+        if (const std::string l = ini.get("language"); !l.empty()) return l;
     const LANGID id = GetUserDefaultUILanguage();
     switch (PRIMARYLANGID(id)) {
-    case LANG_CHINESE: return "zh-TW";
+    case LANG_CHINESE: {
+        const WORD sub = SUBLANGID(id);
+        return (sub == SUBLANG_CHINESE_TRADITIONAL || sub == SUBLANG_CHINESE_HONGKONG || sub == SUBLANG_CHINESE_MACAU) ? "zh-TW" : "zh-CN";
+    }
     case LANG_FRENCH: return "fr-FR";
     case LANG_GERMAN: return "de-DE";
     case LANG_ITALIAN: return "it-IT";
@@ -287,7 +290,7 @@ struct PageItem {  // ViceHook's VhMenuItem (its SDK's main.h)
 }  // namespace
 
 std::string languageName(const std::string& code) {
-    static const std::pair<const char*, const char*> names[] = {{"en-US", "English"}, {"zh-TW", "繁體中文"}, {"fr-FR", "Français"}, {"de-DE", "Deutsch"},
+    static const std::pair<const char*, const char*> names[] = {{"en-US", "English"}, {"zh-CN", "简体中文"}, {"zh-TW", "繁體中文"}, {"fr-FR", "Français"}, {"de-DE", "Deutsch"},
         {"it-IT", "Italiano"}, {"pl-PL", "Polski"}, {"es-MX", "Español"}, {"pt-BR", "Português"}, {"ru-RU", "Русский"}, {"tr-TR", "Türkçe"}};
     for (const auto& n : names)
         if (code == n.first) return n.second;

@@ -1,0 +1,167 @@
+Enhanced Gore
+血腥增强
+
+Where a bullet hits somebody's torso, the body gives way, deeper with every hit. Strong guns open it.
+子弹击中躯干的部位会凹陷，每中一枪就更深。强力武器会直接把身体打穿打开。
+
+Opened By
+可打穿武器
+
+Strong Guns
+仅强力武器
+
+Every Gun
+所有枪械
+
+Strong guns are shotguns, rifles, machine guns, sniper rifles and revolvers. Pistols and SMGs only make a wound deeper.
+强力武器指霰弹枪、步枪、机枪、狙击枪和左轮手枪。普通手枪和冲锋枪只会让伤口变深。
+
+Opens After
+打穿所需枪数
+
+Hits before a wound opens. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half. A strong gun's hit that kills opens it anyway.
+伤口打开前需要命中的枪数。步枪一发算一枪多，狙击枪算四枪，霰弹枪每颗弹丸算半枪。强力武器的致命一击必定打开伤口。
+
+Opens Bit by Bit
+逐枪撕开
+
+The first hit shows a little of what's inside, the next one more, the third all of it, whatever the gun. Another place that is hit shows a little of its own. Without this a wound opens all at once.
+第一枪先露出一部分内部，第二枪更开，第三枪完全裂开，任意枪械均生效。击中别的位置也会各自裂开一点。关闭后伤口会一次性完全打开。
+
+Any Limb Comes Off
+四肢皆可打断
+
+A strong gun takes off the head, arm or leg it hits, any gun a hand or a foot, as many as you like. Without this the game does it its own way.
+强力武器会打断击中的头、手臂或腿；手掌和脚掌用任何枪都能打断，数量不限。关闭后由游戏默认逻辑决定。
+
+Limbs Come Off After
+断肢所需枪数
+
+Hits before an arm or a leg comes off; a hand, a foot or the neck takes half as many. A rifle's counts for more than one, a sniper rifle's for four, a shotgun's pellet for half.
+打断手臂或腿需要命中的枪数；手掌、脚掌和脖子只需一半。步枪一发算一枪多，狙击枪算四枪，霰弹枪每颗弹丸算半枪。
+
+A Lost Leg Kills
+断腿即死
+
+Whoever loses a leg or a foot dies of it at once. Without this they fall and never get up again, but they live.
+失去腿或脚掌的人会立刻死亡。关闭后他们会倒地且再也站不起来，但仍存活。
+
+Limbs Stay
+断肢留在地面
+
+An arm, a leg, a hand or a foot that a gun takes off flies away and lies there, in its sleeve or its shoe, as long as flesh stays. Shot through the neck, the whole head falls. Without this they're just gone.
+被打断的手臂、腿、手掌或脚掌会飞出去并留在地上，仍穿着袖子或鞋子，保留时长与肉块相同。射中脖子时整颗头会掉落。关闭后断肢会直接消失。
+
+Limbs at Once
+同屏断肢上限
+
+How many may lie about. Each is one more person for the game to draw; the oldest goes for a new one.
+地面最多可同时保留的断肢数量。每个断肢都相当于游戏多渲染一个人；超过上限时最早的会消失。
+
+Limbs Fly
+断肢飞出距离
+
+About how far an arm flies before it lies there. A hand goes further, a leg or a head not so far.
+手臂大致会飞出多远后落地。手掌飞得更远，腿和头较近。
+
+Down to the Bone
+打到只剩白骨
+
+How often a gun shoots the flesh off an arm or a leg instead: the hand or the foot is gone, nothing falls, and the bare bone stays on the body. 0: never.
+手臂或腿改为被打掉血肉只剩白骨的概率：手掌或脚掌会消失、不会掉落残肢，裸露的骨头留在身上。0：永不触发。
+
+Story Characters
+剧情角色生效
+
+The story's characters get wounds and lose limbs too. While they live, only your shots and your bodyguards' open a wound or take a limb, and a minute after the last hit they're whole again.
+剧情角色同样会有伤口和断肢。他们存活时，只有你和你的保镖开枪才能打开伤口或打断四肢；最后一次中枪一分钟后会恢复原状。
+
+Blades Open the Belly
+冷兵器剖腹
+
+A knife, cleaver or machete makes a wound too, in the belly wherever it goes in. It stays small, and a loop of bowel hangs out and swings. The second stab opens it, or the one that kills. Thrown ones count as well.
+匕首、切肉刀或砍刀也能造成伤口，无论刺中何处都会开在腹部。首刀开口较小，会垂出一截晃动的肠子；第二刀或致命一刀会彻底剖开。投掷武器同样生效。
+
+Strike, Don't Stomp
+用武器补刀而非踩踏
+
+With a knife, a machete, a hammer or another tool in your hand you strike whoever lies on the ground with it. Without this the game often stomps on them, always when they're dead.
+手持小刀、砍刀、锤子或其他工具时，会用武器攻击倒地目标。关闭后游戏经常会改为用脚踩，对尸体则必定用脚踩。
+
+Vehicles Tear Limbs Off
+车辆高速撞断四肢
+
+Arms and legs come off whoever a fast vehicle hits, yours or any other. The faster it was, the more of them.
+被高速车辆撞到的人会断手断脚，不管是你的车还是路人的车。车速越快，断得越多。
+
+Vehicles: From
+撞断四肢最低车速
+
+How fast a vehicle must be to take an arm or a leg off.
+车辆至少需要达到此速度才会撞断手臂或腿。
+
+Blasts Tear Them Open
+爆炸炸开腹部
+
+A grenade or any other explosion tears open the belly of whoever it catches, and their insides fly out. Whoever is close to it loses an arm or a leg as well, and may live on without it.
+手雷或其他爆炸会炸开波及目标的腹部并炸飞内脏。距离过近的人还会被炸断手臂或腿，但不一定会当场死亡。
+
+What's Inside
+伤口内部内容
+
+Everything
+全部
+
+Brain
+仅大脑
+
+Nothing
+无
+
+What fills an open wound: brain, kidneys, muscle and guts, only the brain, or nothing.
+打开的伤口内填充的内容：大脑、肾脏、肌肉与内脏，仅大脑，或留空。
+
+Flesh Flies
+血肉飞溅
+
+Flesh and blood fly out where a bullet hits, more of it when a wound opens.
+子弹命中处会飞溅血肉，伤口打开时喷溅得更多。
+
+Flesh Sounds
+断肢音效
+
+The crack and the wet sound when a part comes off somebody. Without this it's silent.
+部位断裂时的骨裂声与血肉声。关闭后静音。
+
+Flesh Stays
+肉块保留时间
+
+How long flesh lies on the ground. 0: only what the game throws about, gone after 3 seconds.
+肉块在地面停留的时间。0：仅保留游戏自带喷溅效果，3 秒后消失。
+
+Flesh at Once
+同屏肉块上限
+
+How many pieces of flesh may lie on the ground at once, everybody's together. The oldest goes for a new one. Hundreds of them in view cost frames.
+地面最多可同时存在的肉块总数（所有人合计）。超过上限时最早的会消失。同屏几百块会影响帧率。
+
+People With Wounds
+当前带伤人数
+
+How many people have wounds now. The one hit longest ago heals when there are more.
+当前带有伤口的人数。超过上限时，最早中枪的人会恢复。
+
+Clear Wounds
+清除所有伤口
+
+Everybody's wounds are gone.
+立即清除所有人的伤口。
+
+NPC Health
+路人血量
+
+Normal
+正常
+
+What it takes to bring people down: that many times their own health, for everybody within 80 m, the ones you spawn too. Most have 150 and a stab costs 45. No single stab or blow floors them any more either. Never you, your guards or your partner.
+击倒目标所需伤害：80 米内所有人（含手动生成的 NPC）血量变为此倍率。多数人默认 150 血，刺一刀扣 45，且不再被一刀或一拳直接打倒。不影响你本人、保镖和搭档。

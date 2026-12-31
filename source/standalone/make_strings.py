@@ -11,7 +11,7 @@ import io, os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
-CODES = ["zh-TW", "fr-FR", "de-DE", "it-IT", "pl-PL", "es-MX", "pt-BR", "ru-RU", "tr-TR"]
+CODES = ["zh-CN", "zh-TW", "fr-FR", "de-DE", "it-IT", "pl-PL", "es-MX", "pt-BR", "ru-RU", "tr-TR"]
 MOST = 512  # bytes of a description in Kerosene's addon pages (KEROSENE_MAX_DESCRIPTION)
 
 
@@ -70,8 +70,8 @@ texts = [t for t in dict.fromkeys(texts) if re.search("[A-Za-z]{2}", t) and (not
 locales = {}
 for code in CODES:
     own = {}
-    if code == "zh-TW":
-        path = os.path.join(here, "zh-TW.txt")
+    if code in ("zh-CN", "zh-TW"):
+        path = os.path.join(here, code + ".txt")
         if os.path.exists(path):
             blocks = io.open(path, encoding="utf-8-sig").read().replace("\r", "").strip().split("\n\n")
             own = {fnv(b.split("\n")[0]): b.split("\n")[1] for b in blocks if "\n" in b}

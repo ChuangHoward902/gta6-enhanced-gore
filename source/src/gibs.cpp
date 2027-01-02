@@ -26,11 +26,12 @@ void letSender();  // the thread that sends the pictures must be over before the
 bool g_asked = false;
 }  // namespace
 
+// Asked for even when the game has it already: what nobody asked for it may unload at any time, and our models of brain, muscle and bones use its shapes.
 bool ready() {
+    const bool there = STREAMING::HAS_NAMED_PTFX_ASSET_LOADED(kAsset);
+    if (!g_asked || !there) STREAMING::REQUEST_NAMED_PTFX_ASSET(kAsset);
     g_asked = true;
-    if (STREAMING::HAS_NAMED_PTFX_ASSET_LOADED(kAsset)) return true;
-    STREAMING::REQUEST_NAMED_PTFX_ASSET(kAsset);
-    return false;
+    return there;
 }
 void use() { GRAPHICS::USE_PARTICLE_FX_ASSET(int(kAsset)); }
 void release() {
@@ -212,8 +213,8 @@ uint64_t shapesOf(const uint8_t* from, uintptr_t piece, float reach) {
     LevelHead l;
     memcpy(&l, from, sizeof l), from += sizeof l;
     const uintptr_t model = ptr(ptr(ptr(piece + 0x50))), shape = ptr(ptr(model + 8)), packed = ptr(ptr(shape + 0x40));
-    uint8_t *layout = keep(kLayout), *e = keep(0xC0), *pb = keep(0x40), *lots = keep(0x20), *m = keep(0x80);
-    if (!layout || !e || !pb || !lots || !m || !peek(shape, e, 0xC0) || !peek(packed, pb, 0x40) || !peek(model, m, 0x40)) return 0;
+    uint8_t *layout = keep(kLayout), *e = keep(0xC0), *pb = keep(0x40), *lots = keep(0x20), *m = keep(0x80), *materials = keep(0x40);
+    if (!layout || !e || !pb || !lots || !m || !materials || !peek(shape, e, 0xC0) || !peek(packed, pb, 0x40) || !peek(model, m, 0x40)) return 0;
     const auto set = [](uint8_t* a, auto v) { memcpy(a, &v, sizeof v); };
     memcpy(layout, from, kLayout), from += kLayout;
     uint8_t* const points = e + 0x50;
@@ -227,6 +228,7 @@ uint64_t shapesOf(const uint8_t* from, uintptr_t piece, float reach) {
     for (int i = 0; i < 4; ++i) set(m + 0x50 + 4 * i, l.low[i % 3]), set(m + 0x60 + 4 * i, l.high[i % 3]);
     set(m + 0x40, e), set(m + 0x48, m), set(m + 0x70, m + 0x48), set(m + 0x78, uint64_t(0x10001));
     set(m + 8, m + 0x40), set(m + 0x18, m + 0x50);
+    memset(materials, 0, 0x40), set(m + 0x20, materials);  // which material each shape has: the first. The list of `piece` goes with the game's file (issue 10)
     return reinterpret_cast<uint64_t>(m + 0x70);
 }
 // A place in the game's list for a picture: that of a view of four bytes nobody needs. Its number there; 0 when there is none.

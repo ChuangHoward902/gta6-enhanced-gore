@@ -1155,6 +1155,7 @@ bool is(const Entity& e);              // one of them: a person to the game, onl
 // may be shot down to the bone).
 bool lost(const Ped& p, uint64_t obj, int part, wound::Vec way, wound::Vec speed, uint64_t had, const Ped* by = nullptr);
 void expect(const Ped* p, uint64_t obj, double now);  // a fast vehicle is about to run into them (null: into anybody): what comes off is made ready
+bool headOff(const Ped& p, uint64_t obj);  // it has come off before
 bool waits(uint64_t obj, int part);    // that arm, leg or head is about to
 void leave();                          // every frame, whether anything is on or not: copies that were deleted are let go of once they're gone
 void tick(double now);

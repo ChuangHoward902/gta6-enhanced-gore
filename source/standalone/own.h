@@ -22,6 +22,7 @@ void resetRows();
 // What else is in the file: the own menu's key, its pad combo, the language ("auto" or a code), whether the menu has been open.
 std::string more(const char* name);
 void setMore(const char* name, const std::string& v);
+std::string languageCode();       // the one the texts are in now: "zh-TW"
 std::string languageName(const std::string& code);  // in that language itself; "auto": the word for automatic
 // A text in pieces that a line may end between: words, and the signs of Chinese; none begins with a sign that ends something.
 std::vector<std::string> pieces(const std::string& text);

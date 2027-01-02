@@ -237,11 +237,82 @@ void readOthers() {
     }
     if (made.size() < g_others.size()) g_others.clear();  // it couldn't translate one, and doesn't say here which
 }
+// Tequila's native version draws from programs that its tequila.exe translated before this one started, and since 1.0.0 it takes a mod's as well:
+// mods\compat\<name>\shaders\<the game's own, by Tequila's number>.dxbc beside tequila.exe, translated at the next start. So ours are written there, made
+// here from the player's own game; nobody else's copy of the game's programs is needed. What it has translated for this run stands in kTaken.
+bool g_writes = false;  // it's such a version, and ours are being made for it
+std::vector<uint8_t> g_written[gore::kProgramCount];
+constexpr const char* kTaken = "TEQUILA_MOD_OVERLAYS";  // "<name>=<number>;...", there but empty when there are none
+constexpr const char* kFolder = "enhanced-gore-bodies";
+constexpr uint64_t kNumbers[gore::kProgramCount] = {  // in the order of gore::kPrograms
+    0x3a79195f06d3ed85, 0x12eae112b559091c, 0x2bba29bbd7c019bc, 0xa1d865bdfb3559eb, 0x9e574a1f1ca33f54, 0x24f989b98dcb03f0, 0xa97f7e8b86eb064f,
+    0xfb332f777bae57fb, 0x512416d975ace48b, 0xebe4e53f031f5249, 0xaf2fa61072fabb44, 0x36e010b53acffd77, 0xa31407f77c16d796, 0x60b09004fef7f2f1,
+    0x9ffcaff533995118, 0x827b309e779552d7, 0x82a2ad6d07417d36, 0x90a0692af4320129, 0xb8e420aac4197681, 0x904e7a51e3fab26c, 0xdd24ff46af3ae6ee};
+std::wstring tequilasFolder() {
+    wchar_t at[1024];
+    const HMODULE its = GetModuleHandleW(L"tequila_native.dll");
+    const DWORD n = its ? GetModuleFileNameW(its, at, 1024) : 0;
+    if (!n || n >= 1024) return {};
+    std::wstring folder(at, n);
+    for (int up = 0; up < 2; ++up) {  // ...\native\tequila_native.dll
+        const size_t cut = folder.find_last_of(L"\\/");
+        if (cut == std::wstring::npos) return {};
+        folder.resize(cut);
+    }
+    return folder + L"\\mods";
+}
+// The first line of profile.ini, which Tequila passes over: which instructions the programs there have, so those of an older version of this are made anew.
+std::string markOf() {
+    uint64_t sum = 0xCBF29CE484222325ull;
+    const auto add = [&](uint64_t v) { sum = (sum ^ v) * 0x100000001B3ull; };
+    for (const gore::Program& p : gore::kPrograms) {
+        add(uint64_t(p.vgprs));
+        for (int i = 0; i < p.nPlaces; ++i) add(p.places[i].at), add(p.places[i].now[0]), add(p.places[i].n > 1 ? p.places[i].now[1] : 0);
+        for (int i = 0; i < p.nMore; ++i) add(p.more[i]);
+    }
+    char s[64];
+    snprintf(s, sizeof s, "# Enhanced Gore %016llx\n", static_cast<unsigned long long>(sum));
+    return s;
+}
+bool writeFile(const std::wstring& path, const void* data, size_t size) {
+    const HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    DWORD put = 0;
+    const bool ok = WriteFile(f, data, DWORD(size), &put, nullptr) && put == size;
+    return CloseHandle(f) && ok;
+}
+bool writeAll() {
+    std::wstring at = tequilasFolder();
+    if (at.empty()) return false;
+    const std::string name = kFolder;
+    for (const std::wstring& part : {std::wstring(), std::wstring(L"\\compat"), L"\\" + std::wstring(name.begin(), name.end()), std::wstring(L"\\shaders")}) {
+        at += part;
+        if (!CreateDirectoryW(at.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    }
+    const std::wstring ini = at.substr(0, at.size() - 8) + L"\\profile.ini";
+    DeleteFileW(ini.c_str());  // last of all it's there again: then all are
+    for (int k = 0; k < gore::kProgramCount; ++k) {
+        wchar_t file[32];
+        swprintf(file, 32, L"\\%016llx.dxbc", static_cast<unsigned long long>(kNumbers[k]));
+        if (g_written[k].empty() || !writeFile(at + file, g_written[k].data(), g_written[k].size())) return false;
+    }
+    const std::string mark = markOf();
+    return writeFile(ini, mark.data(), mark.size());
+}
+bool writtenBefore() {
+    const std::string name = kFolder, mark = markOf();
+    const std::vector<uint8_t> ini = fileOf(tequilasFolder() + L"\\compat\\" + std::wstring(name.begin(), name.end()) + L"\\profile.ini");
+    return ini.size() >= mark.size() && !memcmp(ini.data(), mark.data(), mark.size());
+}
 // The copy to hand over for the container at `c`, never freed (a layer may translate it later); null: hand over the game's.
 const uint8_t* swapped(const void* c, uint64_t size, uint64_t* newSize) {
     const gore::Program* p = g_asks && !t_asks ? nullptr : guardedProgram(c, size);
     if (!p) return nullptr;
     const std::vector<uint8_t> v = remade(static_cast<const uint8_t*>(c), size_t(size));
+    if (g_writes) {  // Tequila gets its own, this one isn't translated yet
+        if (!v.empty()) g_written[p - gore::kPrograms] = v, g_done.fetch_or(1u << uint32_t(p - gore::kPrograms));
+        return nullptr;
+    }
     auto* keep = v.empty() ? nullptr : static_cast<uint8_t*>(VirtualAlloc(nullptr, v.size(), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     if (!keep) return util::log("goreskin: %s isn't what was expected: left alone", p->name), nullptr;
     memcpy(keep, v.data(), v.size());
@@ -494,7 +565,7 @@ bool bound() {
 }
 }  // namespace
 
-enum { kNever, kAlways, kOnceTranslated };
+enum { kNever, kAlways, kOnceTranslated, kOnceWritten };
 static bool nativeVersion() {
     static const bool is = [] {
         bool native = false;
@@ -510,6 +581,12 @@ static int wanted() {
     static const int can = [] {
         if (!nativeVersion()) return int(kAlways);
         if (GetModuleHandleW(L"darner_native.dll")) return util::log("goreskin: Darner: it draws with others' programs from the next start on"), int(kOnceTranslated);
+        if (GetModuleHandleW(L"tequila_native.dll")) {
+            SetLastError(0);
+            char none[2];
+            if (GetEnvironmentVariableA(kTaken, none, sizeof none) || GetLastError() != ERROR_ENVVAR_NOT_FOUND) return util::log("goreskin: Tequila: it draws with others' programs from the next start on"), int(kOnceWritten);
+            return util::log("goreskin: a Tequila that has only its own programs (1.0.0 and later take others): limbs and flesh only"), int(kNever);
+        }
         char only[16] = {};
         const bool does = GetEnvironmentVariableA("LARP_SHADER_PACK_ONLY", only, sizeof only) && only[0] == '0';
         util::log("goreskin: a native version of the game%s", does ? "" : " that has only its own programs: limbs and flesh only");
@@ -556,6 +633,19 @@ void again(double now) {
         g_againState = 2;
         if (handedOver() == kAll || !wanted() || !bodyshape::supported(nullptr)) return;
         if (wanted() == kOnceTranslated && !g_asks) g_asks = true, readOthers();
+        if (wanted() == kOnceWritten) {
+            std::string taken(32768, 0);
+            taken.resize(GetEnvironmentVariableA(kTaken, &taken[0], DWORD(taken.size())));
+            const bool has = (";" + taken).find(";" + std::string(kFolder) + "=") != std::string::npos, same = writtenBefore();
+            if (has && same) {
+                char v[16];
+                snprintf(v, sizeof v, "%x", kAll);
+                SetEnvironmentVariableA(kEnv, v);
+                return util::log("goreskin: Tequila has translated our programs");
+            }
+            if (same) return util::log("goreskin: our programs are there, but Tequila didn't translate them (its log says why): limbs and flesh only");
+            g_asks = g_writes = true;
+        }
         static double s_first = 0;
         if (!findRecords(base)) {
             if (!s_first) s_first = now;
@@ -587,6 +677,13 @@ void again(double now) {
     }
     if (!g_againAt) g_againAt = now + 2.5;
     if (now < g_againAt) return;
+    if (g_writes) {
+        giveBack();
+        const bool all = g_done.exchange(0) == kAll && writeAll();
+        for (int k = 0; k < gore::kProgramCount; ++k) g_written[k] = {}, g_again[k].made = nullptr;
+        g_writes = false, g_shown = all, g_againState = 2;
+        return util::log(all ? "goreskin: our programs are written for Tequila: bodies open from the game's next start on" : "goreskin: our programs can't be written for Tequila: limbs and flesh only");
+    }
     if (g_asks) {
         giveBack();
         const bool all = g_translated == kAll && g_done.load() == kAll;

@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.5.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.1/EnhancedGore-1.5.1.zip)** (12.8 MB): the plugin, its updater, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.5.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.2/EnhancedGore-1.5.2.zip)** (12.6 MB): the plugin, its updater, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -26,11 +26,13 @@ That is all: the mod has its own menu. Kerosene and ViceMenu are not needed, but
 | LarpMoreBetter 0.8.1 | Tested, works |
 | LarpMoreBetter 0.9.1, native | Tested, works. Bodies only dent and open if it is allowed to compile shaders while you play; otherwise limbs and flesh |
 | Darner 2026.12.26.01 | Tested. Bodies open and limbs come off, but the new intestines do not show: it cannot take in the pictures of a mod, so the former pieces of flesh are inside. The first start has limbs and flesh only; from the second start on, bodies dent and open too |
-| Tequila 0.7.2, native | Tested: limbs and flesh work, no dents or open bodies. It can't draw with the shaders of a mod |
+| Tequila 1.1.0, native | Tested with ViceHook, works, intestines included (1.0.0 or later). The first start has limbs and flesh only; from the second start on, bodies dent and open too. The launcher may warn that `EnhancedGore.pack` is missing: you do not need that file |
 | VISE instead of ViceHook | Tested on LarpMoreBetter with a build of its source from December 25, 2026, works |
 | vodka-rdna | No longer tested. Version 1.4.4 worked on 1.4.2 |
 | VODKA and others of that family | Should work: the mod does everything inside the game itself. Not tried |
 | ReVIctory | No longer supported or tested |
+
+**Only the newest version of each launcher, of ViceHook and of VISE is supported.** If something does not work, please update first.
 
 Tested with ViceHook 0.29.2 and 0.33.0, Kerosene 0.14.5-alpha and ViceMenu 0.33.0, on one PC: Radeon RX 9070 XT, Ryzen 7 7800X3D, 64 GB DDR5-6000. Nothing in it is made for AMD only, but NVIDIA and Intel cards have not been tried, on the native versions neither.
 
@@ -114,6 +116,28 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 ## Changes
 
 Enhanced Gore now does what I set out to make, so updates will come a bit more slowly from here on. The mod isn't abandoned: I'll still fix serious bugs when I can. Thank you all for the feedback and support :)
+
+**1.5.2**
+
+**Fixed**
+
+- **A crash** when the game unloads a file the intestines were using, for example while you shoot a lot of people. Thanks to ThetaSygma and jfmmm on GitHub, who found it
+- Two heads for a moment when a head comes off
+- A dead body on a pickup no longer loses limbs while you drive
+- People who lost a leg keep writhing for 90 seconds at most, then they lie still
+
+**New: Tequila native**
+
+- On **Tequila 1.0.0 and later** bodies dent and open too, with the intestines inside. Start the game twice: the first time you get limbs and flesh, from the second start on everything
+
+**Menu**
+
+- If you use my other mod, **Enhanced Airliners**, Delete opens one menu for both
+- "Opens Bit by Bit" stands with the other wound settings now
+
+**Only the newest versions are supported**
+
+- From now on I test and fix only for the newest version of each launcher, of ViceHook and of VISE. If something does not work, please update first
 
 **1.5.1**
 
@@ -266,7 +290,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.5.1.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.1/EnhancedGore-1.5.1.zip)**（12.8 MB）：外掛、更新工具、簡短說明和授權條款。
+**[EnhancedGore-1.5.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.2/EnhancedGore-1.5.2.zip)**（12.6 MB）：外掛、更新工具、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -284,11 +308,13 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 | LarpMoreBetter 0.8.1 | 測過，可以用 |
 | LarpMoreBetter 0.9.1（原生版） | 測過，可以用。要允許它邊玩邊編譯著色器才有凹陷和開腹，否則只有斷肢和血肉 |
 | Darner 2026.12.26.01 | 測過。會開腹和斷肢，但看不到新的腸子：它沒辦法讀取模組的貼圖，所以裡面還是以前的肉塊。第一次啟動只有斷肢和血肉，第二次起才有凹陷和開腹 |
-| Tequila 0.7.2（原生版） | 測過，斷肢和血肉可以用，沒有凹陷和開腹。它畫不出模組的著色器 |
+| Tequila 1.1.0（原生版） | 用 ViceHook 測過，可以用，也看得到腸子（要 1.0.0 以後）。第一次啟動只有斷肢和血肉，第二次起才有凹陷和開腹。啟動器可能會警告少了 `EnhancedGore.pack`，那個檔案不需要 |
 | 用 VISE 代替 ViceHook | 在 LarpMoreBetter 上用 2026 年 12 月 25 日的原始碼編譯測過，可以用 |
 | vodka-rdna | 不再測試。1.4.4 在 1.4.2 上可以用 |
 | VODKA 和同系列 | 應該可以，因為模組都在遊戲裡面做事。沒有試過 |
 | ReVIctory | 不再支援，也不再測試 |
+
+**只支援啟動器、ViceHook 和 VISE 的最新版。** 有問題的話，請先更新。
 
 用 ViceHook 0.29.2 和 0.33.0、Kerosene 0.14.5-alpha、ViceMenu 0.33.0 測過，都在同一台電腦：Radeon RX 9070 XT、Ryzen 7 7800X3D、64 GB DDR5-6000。沒有只給 AMD 用的東西，但 NVIDIA 和 Intel 沒有試過，原生版也一樣。
 
@@ -351,6 +377,28 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 ## 更新紀錄
 
 這個模組已經達到我想要的目標，之後更新會慢一點。不是棄坑，有嚴重的問題我還是會盡量修。謝謝大家的回饋和支持 :)
+
+**1.5.2**
+
+**修正**
+
+- **閃退**：遊戲把腸子正在用的一個檔案卸載時會當掉，例如打了很多人的時候。感謝 GitHub 上的 ThetaSygma 和 jfmmm 找到原因
+- 頭掉下來時，有一瞬間會看到兩顆頭
+- 屍體放在皮卡上，開車時不會再斷手斷腳
+- 斷腿的人最多掙扎 90 秒，之後就躺著不動
+
+**新增：Tequila 原生版**
+
+- **Tequila 1.0.0 以後**的版本也有凹陷和開腹，看得到腸子。要啟動兩次：第一次只有斷肢和血肉，第二次起全部都有
+
+**選單**
+
+- 如果也有裝我的另一個模組 **Enhanced Airliners**，按 Delete 會打開同一個選單
+- 「一點一點打開」移到其他傷口設定旁邊
+
+**只支援最新版**
+
+- 以後我只測試和修正啟動器、ViceHook 和 VISE 的最新版。有問題的話，請先更新
 
 **1.5.1**
 

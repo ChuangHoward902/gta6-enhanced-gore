@@ -6,9 +6,12 @@
 // menu itself or in EnhancedGore.ini), and so does RB with the d-pad down: down alone only shows the money in this game, where up takes out the phone. While it's open, its keys are kept from the game and everything else goes on: you
 // can walk about and shoot with it. When another menu is opened (Kerosene's, ViceMenu's), this one closes: two at once would both take the arrows.
 //
+// Other mods' settings stand under these ones, each part in its mod's own colour (mod_menu.h).
+//
 // All sizes are in pixels of a window 1080 high; whatever is drawn starts and ends on whole pixels of the real one.
 #include "kerosene.h"
 #include "own.h"
+#include "mod_menu.h"
 
 #include <unordered_map>
 #include <utility>
@@ -41,8 +44,29 @@ struct Api {
 constexpr float kTall = 1080;
 float g_w = 1920, g_h = 1080, g_alpha = 1;
 constexpr int kPlain = 0, kTitle = 2;  // ViceHook's fonts: Segoe UI SemiBold, Bahnschrift Bold Condensed
-constexpr uint32_t kGround = 0x130B0DF2, kFoot = 0x0C0708F8, kRed = 0xC82832FF, kRedDark = 0x7A141CFF, kText = 0xF2EEECFF, kSoft = 0xB9ACAAFF, kFaint = 0x857674FF,
-                   kHead = 0xE08C88FF, kHair = 0xFFFFFF1C, kTrack = 0xFFFFFF2A;
+constexpr uint32_t kText = 0xF2EEECFF, kSoft = 0xB9ACAAFF, kFaint = 0x857674FF, kHair = 0xFFFFFF1C, kTrack = 0xFFFFFF2A;
+// The colours of a mod's part. The menu's own is red; another mod gives its main colour, and the rest is made from that.
+struct Look { uint32_t main, dark, pale, headTop, headLow, chosenLeft, chosenRight, edge, ground, foot, off; };
+constexpr Look kRedLook{0xC82832FF, 0x7A141CFF, 0xE08C88FF, 0x5E1017FF, 0x26090CFF, 0xA31B25E0, 0x4A0F15A0, 0xFF5A62FF, 0x130B0DF2, 0x0C0708F8, 0x4A3C3EFF};
+constexpr Look kBlueLook{0x2B5CE6FF, 0x18358AFF, 0x8FAEF8FF, 0x12308CFF, 0x0A1640FF, 0x1D49C2E0, 0x0F2768A0, 0x6F9BFFFF, 0x0A0D17F2, 0x06080FF8, 0x3A4050FF};
+Look g_look = kRedLook;  // of the part the cursor is in, on its way there
+uint32_t mix(uint32_t a, uint32_t b, float t) {
+    uint32_t c = 0;
+    for (int i = 0; i < 32; i += 8) c |= uint32_t(float(a >> i & 255) + (float(b >> i & 255) - float(a >> i & 255)) * t + 0.5f) << i;
+    return c;
+}
+Look mix(const Look& a, const Look& b, float t) {
+    return {mix(a.main, b.main, t), mix(a.dark, b.dark, t), mix(a.pale, b.pale, t), mix(a.headTop, b.headTop, t), mix(a.headLow, b.headLow, t), mix(a.chosenLeft, b.chosenLeft, t),
+            mix(a.chosenRight, b.chosenRight, t), mix(a.edge, b.edge, t), mix(a.ground, b.ground, t), mix(a.foot, b.foot, t), mix(a.off, b.off, t)};
+}
+Look lookOf(uint32_t accent) {
+    accent |= 0xFF;
+    if (accent == 0xFF || accent == kRedLook.main) return kRedLook;
+    if (accent == kBlueLook.main) return kBlueLook;
+    const auto shade = [&](uint32_t to, float t, uint32_t alpha) { return (mix(accent, to, t) & 0xFFFFFF00u) | alpha; };
+    return {accent, shade(0, 0.4f, 255), shade(0xFFFFFFFF, 0.5f, 255), shade(0, 0.5f, 255), shade(0, 0.8f, 255), shade(0, 0.18f, 0xE0), shade(0, 0.6f, 0xA0),
+            shade(0xFFFFFFFF, 0.3f, 255), shade(0x0C0A0CFF, 0.94f, 0xF2), shade(0x080608FF, 0.97f, 0xF8), shade(0x444044FF, 0.88f, 255)};
+}
 
 float px(float u) { return std::floor(u * g_h / kTall + 0.5f); }
 uint32_t seen(uint32_t c) { return (c & 0xFFFFFF00u) | uint32_t(float(c & 0xFF) * g_alpha); }
@@ -100,17 +124,58 @@ std::vector<std::string> lines(const std::string& s, float size, float most) {
 }
 
 // ---- what is on it ----------------------------------------------------------------------------------
-enum Kind { kHeading, kRow, kKey, kPad, kLanguage, kReset };
+enum Kind { kHeading, kRow, kKey, kPad, kLanguage, kReset, kPart, kTheirs };  // part: another mod's name; theirs: a row of it
 struct Line {
     Kind kind;
     int row;           // of the settings
     const char* text;  // of the others
     const char* about;
+    int part = -1;     // whose: a place in g_parts, -1 our own
 };
 std::vector<Line> g_lines;
+
+// ---- other mods' parts (mod_menu.h) --------------------------------------------------------------------
+struct Part { const ModMenuPage* page; std::string id, title, version; Look look; int count; };
+std::vector<Part> g_parts;
+bool g_hosts = true;  // nobody wants to be the menu more than this one
+struct Theirs { int kind = -1, value = 0, standard = 0, least = 0, most = 0, step = 1, decimals = 0; bool idle = false; std::string label, about, unit; std::vector<std::string> options; };
+Theirs theirs(const Line& l) {
+    Theirs t;
+    ModMenuRow r{};
+    r.size = sizeof r;
+    if (l.part < 0 || l.part >= int(g_parts.size()) || !g_parts[size_t(l.part)].page->row(l.row, languageCode().c_str(), &r)) return t;
+    const auto s = [](const char* c) { return std::string(c ? c : ""); };
+    t.kind = r.kind, t.value = r.value, t.standard = r.standard, t.least = r.least, t.most = r.most, t.step = std::max(1, r.step), t.decimals = std::min(6, std::max(0, r.decimals));
+    t.idle = r.idle != 0, t.label = s(r.label), t.about = s(r.about), t.unit = s(r.unit);
+    if (r.kind == MODMENU_LIST) {
+        std::string one;
+        for (const char c : s(r.options) + "\n") {
+            if (c != '\n') one += c;
+            else t.options.push_back(one), one.clear();
+        }
+        t.least = 0, t.most = int(t.options.size()) - 1;
+    } else if (r.kind == MODMENU_TOGGLE) {
+        t.least = 0, t.most = 1;
+    }
+    return t;
+}
+std::string theirValue(const Theirs& t, int v) {
+    if (t.kind == MODMENU_TOGGLE) return i18n::tr(v ? "On" : "Off");
+    if (t.kind == MODMENU_LIST) return v >= 0 && v < int(t.options.size()) ? t.options[size_t(v)] : std::string();
+    char b[64];
+    snprintf(b, sizeof b, "%.*f", t.decimals, double(v) / std::pow(10.0, t.decimals));
+    return b + (t.unit.empty() || t.unit == "%" ? t.unit : " " + t.unit);
+}
+// Still loaded, and still giving that page? Asked before a page is used in a frame: ViceHook can load plugins anew at any time.
+bool there(const ModMenuPage* p) {
+    HMODULE m = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(p), &m) || !m) return false;
+    const auto page = reinterpret_cast<ModMenuPageFn>(reinterpret_cast<void*>(GetProcAddress(m, "ModMenuPageV1")));
+    return page && page() == p;
+}
 constexpr struct { const char* head; const char* rows[10]; } kGroups[] = {
     {"General", {"Enhanced Gore", "Story Characters", "NPC Health", "People With Wounds", "Clear Wounds"}},
-    {"Wounds", {"Opened By", "Opens After", "What's Inside", "Blades Open the Belly", "Strike, Don't Stomp", "Blasts Tear Them Open"}},
+    {"Wounds", {"Opened By", "Opens After", "Opens Bit by Bit", "What's Inside", "Blades Open the Belly", "Strike, Don't Stomp", "Blasts Tear Them Open"}},
     {"Limbs", {"Any Limb Comes Off", "Limbs Come Off After", "A Lost Leg Kills", "Vehicles Tear Limbs Off", "Vehicles: From", "Limbs Stay", "Limbs at Once", "Limbs Fly", "Down to the Bone"}},
     {"Flesh", {"Flesh Flies", "Flesh Stays", "Flesh at Once", "Flesh Sounds"}}};
 void fill() {
@@ -130,7 +195,17 @@ void fill() {
     g_lines.push_back({kPad, -1, "Open With a Pad", "RB and the d-pad down together open and close this menu."});
     g_lines.push_back({kLanguage, -1, "Language", "The language of these texts. Automatic: Kerosene's, or else Windows'."});
     g_lines.push_back({kReset, -1, "Reset All Settings", "Everything as it was at first, but for the key and the language."});
+    for (int p = 0; p < int(g_parts.size()); ++p) {
+        g_lines.push_back({kPart, -1, "", "", p});
+        for (int i = 0; i < g_parts[size_t(p)].count; ++i) {
+            const Line l{kTheirs, i, "", "", p};
+            const int kind = theirs(l).kind;
+            if (kind == MODMENU_HEADING) g_lines.push_back({kHeading, i, "", "", p});
+            else if (kind >= MODMENU_TOGGLE && kind <= MODMENU_ACTION) g_lines.push_back(l);
+        }
+    }
 }
+bool passed(const Line& l) { return l.kind == kHeading || l.kind == kPart; }  // the cursor goes over it
 // Rows that do nothing while another one is off are shown fainter.
 bool idle(const Line& l) {
     if (l.kind != kRow) return false;
@@ -199,6 +274,7 @@ int g_key = VK_DELETE, g_sel = 1, g_top = 0, g_owner = 0, g_claim = 0, g_repeat 
 double g_openAt = 0, g_next = 0, g_since = 0, g_doneAt = -10;
 float g_selY = -1;
 constexpr int kShown = 14;
+std::vector<std::pair<int, int>> g_asked;  // row, value
 
 void take(int vk) {  // the key that opens it
     g_key = vk ? vk : VK_DELETE;
@@ -219,9 +295,28 @@ void open(bool on, double now) {
 void move(int by) {
     const int n = int(g_lines.size());
     do g_sel = (g_sel + by + n) % n;
-    while (g_lines[size_t(g_sel)].kind == kHeading);
+    while (passed(g_lines[size_t(g_sel)]));
     if (g_sel < g_top + 1) g_top = std::max(0, g_sel - 1);  // its heading, or the one before, is seen as well
     if (g_sel > g_top + kShown - 2) g_top = std::min(std::max(0, n - kShown), g_sel - kShown + 2);
+}
+// The other mods in the game now. A cursor in a part that's gone goes to the last row there is.
+void lookAround(bool always) {
+    const modmenu::Found f = modmenu::find();
+    g_hosts = modmenu::mine(f, g_module);
+    std::vector<Part> parts;
+    for (const ModMenuPage* p : f.pages)
+        if (p->id != std::string("enhancedgore")) parts.push_back({p, p->id, p->title, p->version ? p->version : "", lookOf(p->accent), std::min(200, std::max(0, p->count()))});
+    std::sort(parts.begin(), parts.end(), [](const Part& a, const Part& b) { return a.id < b.id; });
+    bool same = !always && parts.size() == g_parts.size();
+    for (size_t i = 0; same && i < parts.size(); ++i) same = parts[i].page == g_parts[i].page && parts[i].count == g_parts[i].count;
+    g_parts.swap(parts);
+    if (same) return;
+    fill();
+    const int n = int(g_lines.size());
+    g_sel = std::min(g_sel, n - 1);
+    while (g_sel > 1 && passed(g_lines[size_t(g_sel)])) --g_sel;
+    g_top = std::max(0, std::min(g_top, n - kShown));
+    if (g_sel < g_top + 1) g_top = std::max(0, g_sel - 1);
 }
 std::vector<std::string> languageCodes() {
     std::vector<std::string> all{"auto", "en-US"};
@@ -239,6 +334,15 @@ void change(int by, bool enter, double now) {  // Left and Right, or Enter
             rowSet(l.row, std::min(it.imax, std::max(it.imin, to)));
         } else if (it.type == ui::Type::List) rowSet(l.row, (v + by + int(it.opts.size())) % int(it.opts.size()));
         else if (it.type == ui::Type::Action && enter && it.fn) it.fn(), g_doneAt = now;
+    } else if (l.kind == kTheirs) {
+        const Theirs t = theirs(l);
+        const ModMenuPage* const p = g_parts[size_t(l.part)].page;
+        if (t.kind == MODMENU_TOGGLE) p->set(l.row, !t.value);
+        else if (t.kind == MODMENU_INT && !enter) {
+            const int past = (t.value - t.least) % t.step;  // on the steps, wherever it was
+            p->set(l.row, std::min(t.most, std::max(t.least, t.value + (by > 0 ? t.step - past : past ? -past : -t.step))));
+        } else if (t.kind == MODMENU_LIST && !t.options.empty()) p->set(l.row, (t.value + by + int(t.options.size())) % int(t.options.size()));
+        else if (t.kind == MODMENU_ACTION && enter) p->set(l.row, 1), g_doneAt = now;
     } else if (l.kind == kKey && enter) {
         g_waits = true;
     } else if (l.kind == kPad) {
@@ -276,7 +380,8 @@ void input(double now) {
         }
         const bool combo = pad && vk == VK_GAMEPAD_DPAD_DOWN && g_down[VK_GAMEPAD_RIGHT_SHOULDER];
         if (vk == g_key || combo) {
-            if (g_open || !othersOpen()) open(!g_open, now), g_onPad = combo, g_ours[vk] = true;
+            if (!g_open && !othersOpen()) lookAround(true);
+            if (g_open || (!othersOpen() && g_hosts)) open(!g_open, now), g_onPad = combo, g_ours[vk] = true;
             continue;
         }
         const Act a = actOf(vk);
@@ -309,11 +414,11 @@ float keyCap(const std::string& name, float x, float y, float size) {  // a key 
     return w;
 }
 constexpr float kX = 44, kY = 56, kW = 520, kHeadH = 72, kRowH = 34, kTellH = 156, kFootH = 36;
-void valueOf(const Line& l, float y, bool chosen, bool faint, double now) {
+void valueOf(const Line& l, const Theirs& t, const Look& look, float y, bool chosen, bool faint, double now) {
     const float right = kX + kW - 20, mid = right - 92;
     const uint32_t c = faint ? kFaint : chosen ? kText : kSoft;
     const auto turned = [&](bool on) {
-        const uint32_t back = on ? (faint ? kRedDark : kRed) : 0x4A3C3EFF;
+        const uint32_t back = on ? (faint ? look.dark : look.main) : look.off;
         if (g_vh.gradient) {
             fade(right - 40, y - 10, 40, 20, back, back, false, 10);
             fade(right - (on ? 18 : 38), y - 8, 16, 16, kText, kText, false, 8);
@@ -331,21 +436,29 @@ void valueOf(const Line& l, float y, bool chosen, bool faint, double now) {
         if (chosen && now - g_doneAt < 1.5) return text(i18n::tr("Done"), right, y, 18, kText, 2);
         if (chosen) keyCap(g_onPad ? "A" : "Enter", right - wide(g_onPad ? "A" : "Enter", 14) - 12, y, 14);
     };
-    if (l.kind == kRow) {
+    const auto track = [&](int v, int standard, int least, int most) {
+        const float from = right - 164, len = 144, all = float(std::max(1, most - least)), at = float(v - least) / all;
+        box(from, y + 13, len, 2, kTrack);
+        if (at > 0) box(from, y + 13, len * at, 2, faint ? look.dark : look.main);
+        box(from + len * float(standard - least) / all - 1, y + 11, 2, 6, 0xFFFFFF66);  // where it was at first
+    };
+    if (l.kind == kTheirs) {
+        if (t.kind == MODMENU_TOGGLE) turned(t.value != 0);
+        else if (t.kind == MODMENU_LIST) between(theirValue(t, t.value), true, true);
+        else if (t.kind == MODMENU_INT) between(theirValue(t, t.value), t.value > t.least, t.value < t.most), track(t.value, t.standard, t.least, t.most);
+        else if (t.kind == MODMENU_ACTION) press();
+    } else if (l.kind == kRow) {
         const ui::Item& it = row(l.row);
         const int v = rowValue(l.row);
         if (it.type == ui::Type::Toggle) turned(v != 0);
         else if (it.type == ui::Type::List) between(shown(l.row, v), true, true);
         else if (it.type == ui::Type::Int) {
             between(shown(l.row, v), v > it.imin, v < it.imax);
-            const float from = right - 164, len = 144, all = float(std::max(1, it.imax - it.imin)), at = float(v - it.imin) / all;
-            box(from, y + 13, len, 2, kTrack);
-            if (at > 0) box(from, y + 13, len * at, 2, faint ? kRedDark : kRed);
-            box(from + len * float(rowStandard(l.row) - it.imin) / all - 1, y + 11, 2, 6, 0xFFFFFF66);  // where it was at first
+            track(v, rowStandard(l.row), it.imin, it.imax);
         } else if (it.type == ui::Type::Info) fitted(it.value ? it.value() : std::string(), right, y, 18, c, 2, kW - 42 - 16 - wide(it.label, 19));
         else press();
     } else if (l.kind == kKey) {
-        fitted(chosen && g_waits ? i18n::tr("Press the new key") : nameOf(g_key), right, y, 18, chosen && g_waits ? kHead : c, 2, 230);
+        fitted(chosen && g_waits ? i18n::tr("Press the new key") : nameOf(g_key), right, y, 18, chosen && g_waits ? look.pale : c, 2, 230);
     } else if (l.kind == kPad) {
         turned(more("menu_pad") != "0");
     } else if (l.kind == kLanguage) {
@@ -360,49 +473,75 @@ void draw(double now) {
     last = now;
     g_alpha = float(std::min(1.0, 0.25 + (now - g_openAt) / 0.14));
     const Line& chosen = g_lines[size_t(g_sel)];
+    // Everything but the rows takes the colour of the part the cursor is in, in 0.22 s.
+    static Look from = kRedLook;
+    static int part = -1;
+    static double turnedAt = -1;
+    if (part != chosen.part) part = chosen.part, from = g_look, turnedAt = now;
+    if (g_openAt == now) turnedAt = -1;  // (at once when it's just been opened)
+    g_look = mix(from, part < 0 ? kRedLook : g_parts[size_t(part)].look, float(std::min(1.0, (now - turnedAt) / 0.22)));
     std::string about, standard;
-    if (chosen.kind == kRow) {
+    const auto first = [&](const std::string& v) {
+        char b[160];
+        snprintf(b, sizeof b, i18n::tr("Default: %s").c_str(), v.c_str());
+        standard = b;
+    };
+    if (chosen.kind == kTheirs) {
+        const Theirs t = theirs(chosen);
+        about = t.about;
+        if (t.kind != MODMENU_ACTION) first(theirValue(t, t.standard));
+    } else if (chosen.kind == kRow) {
         const ui::Item& it = row(chosen.row);
         about = i18n::tr(it.desc);
-        if (it.type == ui::Type::Toggle || it.type == ui::Type::Int || it.type == ui::Type::List) {
-            char b[160];
-            snprintf(b, sizeof b, i18n::tr("Default: %s").c_str(), shown(chosen.row, rowStandard(chosen.row)).c_str());
-            standard = b;
-        }
+        if (it.type == ui::Type::Toggle || it.type == ui::Type::Int || it.type == ui::Type::List) first(shown(chosen.row, rowStandard(chosen.row)));
     } else about = i18n::tr(chosen.about);
     const int count = std::min(kShown, int(g_lines.size()));
     const float list = float(count) * kRowH, all = kHeadH + 8 + list + 8 + kTellH + kFootH;
     // the panel and its head
-    box(kX, kY, kW, all, kGround);
-    fade(kX, kY, kW, kHeadH, 0x5E1017FF, 0x26090CFF, false);
-    box(kX, kY + kHeadH - 3, kW, 3, kRed);
-    text("ENHANCED GORE", kX + 22, kY + kHeadH / 2 - 2, 44, kText, 0, kTitle);
-    text(GORE_VERSION_STRING, kX + kW - 20, kY + kHeadH / 2 + 8, 15, kHead, 2);
+    box(kX, kY, kW, all, g_look.ground);
+    fade(kX, kY, kW, kHeadH, g_look.headTop, g_look.headLow, false);
+    box(kX, kY + kHeadH - 3, kW, 3, g_look.main);
+    const auto capitals = [](std::string t) {
+        for (char& c : t) if (c >= 'a' && c <= 'z') c = char(c - 32);
+        return t;
+    };
+    const std::string title = part < 0 ? "ENHANCED GORE" : capitals(g_parts[size_t(part)].title);
+    text(title, kX + 22, kY + kHeadH / 2 - 2, std::min(44.f, 44 * (kW - 110) / std::max(1.f, wide(title, 44, kTitle))), kText, 0, kTitle);
+    text(part < 0 ? GORE_VERSION_STRING : g_parts[size_t(part)].version, kX + kW - 20, kY + kHeadH / 2 + 8, 15, g_look.pale, 2);
     // the rows
     const float top = kY + kHeadH + 8, want = top + float(g_sel - g_top) * kRowH;
     g_selY = g_selY < 0 ? want : g_selY + (want - g_selY) * std::min(1.f, dt * 24);
     if (std::fabs(want - g_selY) < 0.5f) g_selY = want;
-    fade(kX, g_selY, kW, kRowH, 0xA31B25E0, 0x4A0F15A0, true);
-    box(kX, g_selY, 4, kRowH, 0xFF5A62FF);
+    fade(kX, g_selY, kW, kRowH, g_look.chosenLeft, g_look.chosenRight, true);
+    box(kX, g_selY, 4, kRowH, g_look.edge);
     for (int i = 0; i < count; ++i) {
         const int at = g_top + i;
         const Line& l = g_lines[size_t(at)];
         const float y = top + (float(i) + 0.5f) * kRowH;
+        const Look& look = l.part < 0 ? kRedLook : g_parts[size_t(l.part)].look;
+        const Theirs their = l.part >= 0 && l.kind != kPart ? theirs(l) : Theirs{};
+        if (l.kind == kPart) {  // another mod begins
+            const std::string t = capitals(g_parts[size_t(l.part)].title);
+            fade(kX, y - kRowH / 2 + 2, kW, kRowH - 4, look.headTop, look.headLow, true);
+            box(kX, y - kRowH / 2 + 2, kW, 2, look.main);
+            text(t, kX + 22, y + 1, 23, kText, 0, kTitle);
+            continue;
+        }
         if (l.kind == kHeading) {
-            const std::string t = i18n::tr(l.text);
-            text(t, kX + 22, y + 3, 15.5f, kHead);
+            const std::string t = l.part < 0 ? i18n::tr(l.text) : their.label;
+            text(t, kX + 22, y + 3, 15.5f, look.pale);
             box(kX + 22 + wide(t, 15.5f) + 12, y + 3, kW - 42 - wide(t, 15.5f) - 12, 1, kHair);
             continue;
         }
-        const bool is = at == g_sel, faint = idle(l);
-        const bool slim = l.kind == kPad || l.kind == kReset || (l.kind == kRow && (row(l.row).type == ui::Type::Toggle || row(l.row).type == ui::Type::Action));
-        fitted(l.kind == kRow ? row(l.row).label : i18n::tr(l.text), kX + 22, y, 19, faint && !is ? kFaint : is ? 0xFFFFFFFF : kText, 0, slim ? kW - 110 : kW - 44 - 196);
-        valueOf(l, y, is, faint, now);
+        const bool is = at == g_sel, faint = l.part < 0 ? idle(l) : their.idle;
+        const bool slim = l.kind == kPad || l.kind == kReset || their.kind == MODMENU_TOGGLE || their.kind == MODMENU_ACTION || (l.kind == kRow && (row(l.row).type == ui::Type::Toggle || row(l.row).type == ui::Type::Action));
+        fitted(l.kind == kTheirs ? their.label : l.kind == kRow ? row(l.row).label : i18n::tr(l.text), kX + 22, y, 19, faint && !is ? kFaint : is ? 0xFFFFFFFF : kText, 0, slim ? kW - 110 : kW - 44 - 196);
+        valueOf(l, their, look, y, is, faint, now);
     }
     if (int(g_lines.size()) > count) {  // where in the list
         const float n = float(g_lines.size());
         box(kX + kW - 4, top, 4, list, 0xFFFFFF10);
-        box(kX + kW - 4, top + list * float(g_top) / n, 4, list * float(count) / n, kRed);
+        box(kX + kW - 4, top + list * float(g_top) / n, 4, list * float(count) / n, g_look.main);
     }
     // what the chosen one does
     float y = top + list + 8;
@@ -415,7 +554,7 @@ void draw(double now) {
     if (!standard.empty()) text(standard, kX + 22, y + kTellH - 17, 15, kFaint);
     // the keys
     const float foot = kY + all - kFootH, m = foot + kFootH / 2;
-    box(kX, foot, kW, kFootH, kFoot);
+    box(kX, foot, kW, kFootH, g_look.foot);
     const std::pair<std::string, std::string> hints[] = {{"\xE2\x86\x91\xE2\x86\x93", i18n::tr("Choose")}, {"\xE2\x86\x90\xE2\x86\x92", i18n::tr("Change")},
                                                          {g_onPad ? "A" : "Enter", i18n::tr("Select")}, {g_onPad ? "B" : nameOf(g_key), i18n::tr("Close")}};
     float sum = 0;
@@ -451,8 +590,8 @@ void hint(double now) {
     char b[200];
     snprintf(b, sizeof b, i18n::tr("%s opens the Enhanced Gore menu").c_str(), nameOf(g_key).c_str());
     const float w = wide(b, 20) + 56, x = (kTall * g_w / g_h - w) / 2;
-    box(x, 54, w, 48, kGround);
-    box(x, 54, 4, 48, kRed);
+    box(x, 54, w, 48, kRedLook.ground);
+    box(x, 54, 4, 48, kRedLook.main);
     text(b, x + 30, 78, 20, kText);
 }
 void sizeOfWindow() {
@@ -491,6 +630,18 @@ void start() {
 }
 void tick(double now) {
     if (!g_started) return;
+    for (; !g_asked.empty(); g_asked.erase(g_asked.begin())) {  // chosen in another mod's menu that shows our page
+        const auto [i, v] = g_asked.front();
+        if (row(i).type != ui::Type::Action) rowSet(i, v);
+        else if (row(i).fn) row(i).fn();
+    }
+    if (g_open) {
+        static double next = 0;
+        bool gone = now >= next;
+        for (const Part& p : g_parts) gone |= !there(p.page);
+        if (gone) next = now + 1, lookAround(false);
+        if (!g_hosts) open(false, now);
+    }
     if (const int vk = keyOf(more("menu_key")); vk && vk != g_key) take(vk);  // changed in the file
     if (g_open || !g_pressed.empty() || more("menu_seen") == "0") sizeOfWindow();
     input(now);
@@ -502,5 +653,39 @@ void stop() {
     if (!std::exchange(g_started, false)) return;
     keyboardHandlerUnregister(onKey);
     if (g_owner && g_vh.pop) g_vh.pop(std::exchange(g_owner, 0));
+    g_open = false, g_parts.clear();
 }
+// What mod_menu.h asks of a mod: this one's settings, for another menu, and that it would like to be the menu itself.
+bool started() { return g_started; }
+namespace {
+int32_t pageCount() { return rowCount(); }
+int32_t pageRow(int32_t i, const char*, ModMenuRow* out) {  // (its texts are in the language chosen for this plugin)
+    if (i < 0 || i >= rowCount() || !out || out->size < sizeof *out) return 0;
+    static std::string label, about, options, unit;
+    const ui::Item& it = row(i);
+    if (it.type != ui::Type::Toggle && it.type != ui::Type::Int && it.type != ui::Type::List && it.type != ui::Type::Action) return 0;
+    label = it.label, about = i18n::tr(it.desc), options.clear(), unit.clear();
+    for (const std::string& o : it.opts) options += (options.empty() ? "" : "\n") + i18n::tr(o);
+    if (it.type == ui::Type::Int && it.fmt) unit = util::trim(std::string(it.fmt).substr(2));
+    if (unit == "%%") unit = "%";
+    ModMenuRow r{};
+    r.size = sizeof r;
+    r.kind = it.type == ui::Type::Toggle ? MODMENU_TOGGLE : it.type == ui::Type::Int ? MODMENU_INT : it.type == ui::Type::List ? MODMENU_LIST : MODMENU_ACTION;
+    r.label = label.c_str(), r.about = about.c_str(), r.options = options.c_str(), r.unit = unit.c_str();
+    r.value = rowValue(i), r.standard = rowStandard(i), r.step = 1, r.most = 1;
+    if (it.type == ui::Type::Int) r.least = it.imin, r.most = it.imax, r.step = it.istep;
+    if (it.type == ui::Type::List) r.most = int(it.opts.size()) - 1;
+    r.idle = idle({kRow, i, "", ""});
+    *out = r;
+    return 1;
+}
+void pageSet(int32_t i, int32_t v) {
+    if (i >= 0 && i < rowCount() && g_asked.size() < 64) g_asked.push_back({i, v});
+}
+constexpr ModMenuPage kPage{sizeof(ModMenuPage), "enhancedgore", "Enhanced Gore", GORE_VERSION_STRING, pageCount, pageRow, pageSet, 0xC82832FF};
+}  // namespace
+const ModMenuPage* page() { return g_started ? &kPage : nullptr; }
 }  // namespace own::panel
+
+extern "C" __declspec(dllexport) const ModMenuPage* ModMenuPageV1() { return own::panel::page(); }
+extern "C" __declspec(dllexport) int32_t ModMenuHostV1() { return own::panel::started() ? 100 : 0; }

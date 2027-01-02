@@ -24,6 +24,7 @@ Hits before a wound opens. A rifle's counts for more than one, a sniper rifle's 
 
 Opens Bit by Bit
 一點一點打開
+
 The first hit shows a little of what's inside, the next one more, the third all of it, whatever the gun. Another place that is hit shows a little of its own. Without this a wound opens all at once.
 第一槍只露出一點裡面的東西，下一槍多一點，第三槍才全部露出來，不管用什麼槍。打到別的位置，那裡也會露出一點。關掉的話，傷口會一次全部打開。
 

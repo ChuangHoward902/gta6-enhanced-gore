@@ -161,6 +161,8 @@ struct Limb {
     double lostAt = 0, since = 0, lookAt = 0;
     std::vector<metaped::Component> before;  // what the stand-in wore
     bool worn = false;        // it has their look
+    int headless = 0;         // a head: frames since theirs was asked to go
+    int regrown = 0;          // how often theirs was there again
     int unseen = 0;           // frames till the game draws it, when it wasn't shown while it waited
     int cutIn = 3;            // frames till what shows at the cut has its size
     std::vector<uint32_t> off;  // what isn't the limb's and was asked to go
@@ -673,6 +675,13 @@ bool step(Limb& l, double now, float dt, int i) {
         if (!l.strippedAt) l.strippedAt = now;
         if (!bodyshape::holdsCopies()) return gone(l, now);
         if (l.unseen > 0) return --l.unseen, true;
+        // A head is a mesh of its own that the game takes off a frame or more later than it hides an arm: till it's gone this one isn't seen, or there are two (LibertyCity,
+        // 2027-01-02).
+        if (l.part == 1 && l.ours) {
+            if (!wounds::comesOff(l.from, l.fromObj, l.part, l.knocked, l.by)) return false;
+            l.ours = false, l.early = true;
+        }
+        if (l.part == 1 && ++l.headless < 12 && game::exists(l.from) && metaped::pedObject(l.from) == l.fromObj && wounds::hasHead(l.from)) return true;
         if (!take(l, true)) return true;
         l.state = kThere;
     }
@@ -717,6 +726,11 @@ bool step(Limb& l, double now, float dt, int i) {
     }
     const bool look = now >= l.lookAt;
     if (look) l.lookAt = now + 1 + 0.03 * double(i % 16);
+    if (look && l.part == 1 && l.regrown < 5 && game::exists(l.from) && metaped::pedObject(l.from) == l.fromObj && wounds::hasHead(l.from)) {  // dressed anew by the game
+        ++l.regrown;
+        wounds::comesOff(l.from, l.fromObj, l.part, l.knocked, l.from);
+        util::log("limbs: somebody whose head lies there had one again: off");
+    }
     // Bodies still fall and roll about for a while: it gets out of their way.
     static uint32_t frame = 0;
     if (!i) ++frame;
@@ -1044,6 +1058,13 @@ void expect(const Ped* p, uint64_t obj, double now) {
     g_fastAt = now;
     if (p) wanted(*p, obj, now);
 }
+bool headOff(const Ped& p, uint64_t obj) {
+#if defined(_WIN32) && defined(_MSC_VER)
+    for (const Limb& l : g_limbs)
+        if (l.fromObj == obj && l.part == 1 && l.from == p) return true;
+#endif
+    return !wounds::hasHead(p);
+}
 bool waits(uint64_t obj, int part) {
 #if defined(_WIN32) && defined(_MSC_VER)
     for (const Limb& l : g_limbs)
@@ -1057,6 +1078,7 @@ bool waits(uint64_t obj, int part) {
 namespace {
 bool flies(const Ped& p, uint64_t obj, int part, wound::Vec way, wound::Vec speed, uint64_t had, const Ped* by, double now) {
     if (!partOf(part) || !ready(p)) return false;  // (more at once than there are stand-ins)
+    if (part == 1 && headOff(p, obj)) return false;  // (another stand-in may still wear the look with a head)
     // The best there is: one that has their look, one that is getting it, one with nobody's, one with somebody else's. (One for a thigh has no sleeves.)
     const bool woman = womanOf(p);
     size_t s = g_spares.size();

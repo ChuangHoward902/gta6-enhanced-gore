@@ -1524,7 +1524,8 @@ std::vector<Lame> g_lame;
 bool g_legsKill = false;
 float g_writhe = 0.42f, g_writheEvery = 0.13f;  // how hard they are pushed, and how often: less, and the game soon lets their body rest for good
 constexpr int kAlive = 60;            // somebody with less than 50 health dies
-constexpr double kStrong = 60;        // seconds they writhe; then less and less, till they lie still and only moan
+constexpr double kStrong = 40;        // seconds they writhe; then less and less, till they lie still and only moan
+constexpr double kWrithes = 90;       // seconds till then: pushed on for good they looked like a body that never comes to rest (LibertyCity, 2027-01-01)
 void floors(Lame& l) {
     l.hp = std::max(kAlive, int(ENTITY::GET_ENTITY_HEALTH(l.p))), l.held = 0, l.down = true;
     PED::SET_PED_CAN_RAGDOLL(l.p, TRUE);
@@ -1567,6 +1568,7 @@ void lie(double now) {
             if (l.away < 60) AUDIO::PLAY_PAIN(l.p, 1, 0.f, FALSE, FALSE);
         }
         if (now < l.push) continue;
+        if (now - l.since > kWrithes) { l.push = now + 1e6; continue; }
         l.push = now + g_writheEvery * (0.5 + 1.5 * d.roll()) * tired;
         if (!l.down || l.away > 45 || !PED::IS_PED_RAGDOLL(l.p)) {  // too far to be seen; or the game has let their body rest: it feels no push any more
             l.push = now + 0.7;
@@ -1623,7 +1625,7 @@ void asked(double now) {
         const auto off = [&](int part) {
             if (!limbs::waits(obj, part) && (!part || !limbs::lost(p, obj, part, way, speed, had, &p))) comesOff(p, obj, part, way, p);
         };
-        if (bits & 3) off(s != g_struck.end() ? s->neckAt > s->headAt && now - s->neckAt < 0.5 && limbs::ready(p) : (bits & 2) && limbs::ready(p));
+        if ((bits & 3) && !limbs::headOff(p, obj)) off(s != g_struck.end() ? s->neckAt > s->headAt && now - s->neckAt < 0.5 && limbs::ready(p) : (bits & 2) && limbs::ready(p));
         for (int from = 3; from < kLimbs; from += 3)  // of an arm or a leg the most that comes off
             if (const uint64_t of = bits >> from & 7) off(from + (of & 4 ? 2 : of & 2 ? 1 : 0));
         static int told = 0;
@@ -1964,8 +1966,8 @@ void stabsTheDead(double now) {
 // ---- vehicles ----------------------------------------------------------------------------------------
 // Somebody loses health with a fast vehicle at them that the game says did it: arms and legs come off, more of them the faster it was. What it did just before
 // counts, for the hit slows it down. The dead lose no health: for them it's enough that it runs into them.
-struct Ram { Vehicle v; Vec way; float speed = 0, top = 0; double topAt = 0; bool yours = false; Vector3 at{}; };
-struct Near { Ped p; uint64_t obj = 0; int hp = 0; double lostAt = -100; };
+struct Ram { Vehicle v; Vec way; float speed = 0, top = 0; double topAt = 0; bool yours = false; Vector3 at{}, v3{}; };
+struct Near { Ped p; uint64_t obj = 0; int hp = 0; double lostAt = -100, ridesAt = -100, apartAt = -100; };  // when they last went along with one; when one last came at them
 void ram(const Near& n, const Ram& r, int hp, double now) {
     const uint64_t obj = n.obj;
     const Who who = whoIs(n.p);
@@ -2043,13 +2045,24 @@ void rams(double now) {
             continue;
         }
         const Vector3 v = vh::invoke<Vector3>(0x95BE623A0D24F67Eull, r.v, FALSE);
-        r.speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+        r.speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), r.v3 = v;
         if (r.speed >= r.top || now - r.topAt > 0.3) r.top = std::min(r.speed, r.top + 1.5f), r.topAt = now, r.way = wound::unit({v.x, v.y, 0}, {1, 0, 0});
     }
     const Near* next = nullptr;  // who is hit next: in the way of one, and at most a second off
     float soon = 1.f;
     for (Near& n : near_) {
         const Vector3 c = game::coords(n.p);
+        // Who lies on a pickup goes as fast as it does and touches it all the time: it doesn't hit them (LibertyCity, 2027-01-02: bodies were torn apart on the way).
+        const Vector3 goes = vh::invoke<Vector3>(0x95BE623A0D24F67Eull, n.p, FALSE);
+        bool rides = false, comes = false;
+        for (const Ram& r : fast) {
+            if (game::dist(r.at, c) > 6.5f + r.top * 0.12f) continue;
+            const float apart = std::hypot(r.v3.x - goes.x, r.v3.y - goes.y);
+            if (apart < std::max(3.f, 0.3f * r.speed)) rides = true;
+            else if (apart > 0.5f * least) comes = true;
+        }
+        if (comes && now - n.ridesAt > 1.5) n.apartAt = now;
+        else if (rides) n.ridesAt = now;
         for (const Ram& r : fast) {
             const Vector3 &a = r.at, &b = c;
             const float dx = b.x - a.x, dy = b.y - a.y, ahead = dx * r.way.x + dy * r.way.y, aside = std::fabs(dx * r.way.y - dy * r.way.x), in = ahead / std::max(1.f, r.speed);
@@ -2069,7 +2082,7 @@ void rams(double now) {
             n.hp = hp;
             continue;
         }
-        const bool hit = by && (lost >= 5 ? ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE(n.p) != FALSE :
+        const bool hit = by && now - n.apartAt < 0.6 && (lost >= 5 ? ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE(n.p) != FALSE :
                                             ENTITY::IS_ENTITY_TOUCHING_ENTITY(n.p, by->v) || (best < 4 && ENTITY::GET_ENTITY_SPEED(n.p) > 3));
         if (!hit) {  // the game says so some frames after the health is gone
             if (lost < 5) continue;

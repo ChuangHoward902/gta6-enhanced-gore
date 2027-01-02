@@ -286,6 +286,11 @@ struct PageItem {  // ViceHook's VhMenuItem (its SDK's main.h)
 };
 }  // namespace
 
+std::string languageCode() {
+    static std::string chosen, code;  // (automatic looks into a file: only when another one is chosen)
+    if (chosen != more("language")) chosen = more("language"), code = languageNow();
+    return code;
+}
 std::string languageName(const std::string& code) {
     static const std::pair<const char*, const char*> names[] = {{"en-US", "English"}, {"zh-TW", "繁體中文"}, {"fr-FR", "Français"}, {"de-DE", "Deutsch"},
         {"it-IT", "Italiano"}, {"pl-PL", "Polski"}, {"es-MX", "Español"}, {"pt-BR", "Português"}, {"ru-RU", "Русский"}, {"tr-TR", "Türkçe"}};

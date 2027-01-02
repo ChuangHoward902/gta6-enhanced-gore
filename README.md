@@ -8,7 +8,7 @@ A gore overhaul for GTA VI (Xbox build 1.0.2.1) on PC: bodies dent where they ar
 
 ## Download
 
-**[EnhancedGore-1.5.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.2/EnhancedGore-1.5.2.zip)** (12.6 MB): the plugin, its updater, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
+**[EnhancedGore-1.5.3.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.3/EnhancedGore-1.5.3.zip)** (12.6 MB): the plugin, its updater, a short readme and the licences. The checksums are in [SHA256SUMS.txt](download/SHA256SUMS.txt).
 
 The mod is also on [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/). My LibertyCity profile: [Howardtw](https://libertycity.net/user/Howardtw/).
 
@@ -116,6 +116,12 @@ The changed Kerosene of versions 1.0 to 1.2 is at the tag [v1.2](https://github.
 ## Changes
 
 Enhanced Gore now does what I set out to make, so updates will come a bit more slowly from here on. The mod isn't abandoned: I'll still fix serious bugs when I can. Thank you all for the feedback and support :)
+
+**1.5.3**
+
+**Fixed**
+
+- Clothes, hats and glasses no longer hang in the air above you after you land from a fall. 1.5.1 fixed this only while you were falling
 
 **1.5.2**
 
@@ -290,7 +296,7 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 
 ## 下載
 
-**[EnhancedGore-1.5.2.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.2/EnhancedGore-1.5.2.zip)**（12.6 MB）：外掛、更新工具、簡短說明和授權條款。
+**[EnhancedGore-1.5.3.zip](https://github.com/ChuangHoward902/gta6-enhanced-gore/releases/download/v1.5.3/EnhancedGore-1.5.3.zip)**（12.6 MB）：外掛、更新工具、簡短說明和授權條款。
 
 [gta6-mods.fr](https://gta6-mods.fr/en/enhanced-gore-open-bodies-visible-organs-real-dismemberment/) 上也有這個模組。我在 LibertyCity 的帳號是 [Howardtw](https://libertycity.net/user/Howardtw/)。
 
@@ -377,6 +383,12 @@ GTA VI（Xbox 版 1.0.2.1）的血腥效果模組：中彈的地方會凹進去�
 ## 更新紀錄
 
 這個模組已經達到我想要的目標，之後更新會慢一點。不是棄坑，有嚴重的問題我還是會盡量修。謝謝大家的回饋和支持 :)
+
+**1.5.3**
+
+**修正**
+
+- 從高處落地後，衣服、帽子和眼鏡不會再飄在你頭上的空中。1.5.1 只修好了下墜中的情況
 
 **1.5.2**
 

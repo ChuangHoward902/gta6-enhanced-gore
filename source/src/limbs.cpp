@@ -945,6 +945,13 @@ void dressAhead(double now) {
             return;
         }
 }
+void putBelow(Spare& s) {  // not shown till it's known to be in the ground there
+    const Vector3 at = below();
+    if (s.shown) ENTITY::SET_ENTITY_VISIBLE(s.p, s.shown = false);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(s.p, at, FALSE, FALSE, FALSE, -1.0f);
+    for (Object& o : s.cut)
+        if (o.valid()) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(o, at, FALSE, FALSE, FALSE, -1.0f), gibs::rest(o);
+}
 // Those that wait stay near you: one of them is looked at every now and then, not all in one frame (every question to the game costs, on some layers 25 us:
 // standing about, that was a longer frame twice a second). Taking more of them than needed and what is gone out of the list is keepReady's.
 void stayNear(double now) {
@@ -961,9 +968,7 @@ void stayNear(double now) {
             remove(s.p, s.obj, s.cut);
             g_spares.erase(g_spares.begin() + long(i));
         } else if (game::dist(game::coords(s.p), at) >= 25.f) {
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(s.p, at, FALSE, FALSE, FALSE, -1.0f);
-            for (Object& o : s.cut)
-                if (o.valid()) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(o, at, FALSE, FALSE, FALSE, -1.0f), gibs::rest(o);
+            putBelow(s);
         }
     } else {
         const size_t k = i - g_spares.size();
@@ -975,20 +980,28 @@ void stayNear(double now) {
 // Whoever has all bones hidden isn't quite gone: cloth that hangs loose doesn't go by them, and a knot of it stays where the stand-in waits. In free fall the user saw
 // that beside them all the time (2026-12-29). So while no ground is between you and them they aren't shown at all. The game draws somebody only some frames after
 // they're shown: a limb that is needed then (flies) waits these frames.
+// Nor is who isn't in the ground themselves: they follow you only now and then, so after a fall one hung up to 17 m over you, and under a bridge or a roof there's
+// air too (2027-01-02). Under the map the game finds no ground below somebody: who has some is in the open. They come back under your feet.
 constexpr int kTillDrawn = 4;
 void showSpares(double now) {
     static double look = 0;
-    static bool solid = false;
+    static float height = 0;
     if (g_spares.empty()) return;
-    if (now >= look || now < look - 1) {
-        look = now + 0.3;
-        const Vector3 me = game::coords(game::me());
-        float z = 0;
-        Vec up;
-        solid = wounds::ground({me.x, me.y, me.z + 0.2f}, &z, &up) && me.z - z < 4.f;
+    const Vector3 me = game::coords(game::me());
+    if (now < look && now >= look - 1 && std::fabs(me.z - height) < 1.5f) return;
+    look = now + 0.3, height = me.z;
+    float z = 0;
+    Vec up;
+    const bool solid = wounds::ground({me.x, me.y, me.z + 0.2f}, &z, &up) && me.z - z < 4.f;
+    for (Spare& s : g_spares) {
+        bool on = solid;
+        if (solid) {
+            const Vector3 q = game::coords(s.p);
+            on = q.z < me.z - 4.f && !wounds::ground({q.x, q.y, q.z}, &z, &up);
+            if (!on && game::dist(q, below()) > 6.f) putBelow(s);
+        }
+        if (s.shown != on) ENTITY::SET_ENTITY_VISIBLE(s.p, s.shown = on);
     }
-    for (Spare& s : g_spares)
-        if (s.shown != solid) ENTITY::SET_ENTITY_VISIBLE(s.p, s.shown = solid);
 }
 void keepReady(double now) {
     static double look = 0;

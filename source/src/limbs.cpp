@@ -1053,6 +1053,41 @@ bool is(const Entity& e) {
 #endif
     return false;
 }
+// Detached arms, legs, hands and feet can be shot apart like the head:
+// burst the lying/flying copy and remove the piece. The detached head keeps its
+// existing explosion path (part == 1 is never handled here).
+#if defined(_WIN32) && defined(_MSC_VER)
+static void apart(size_t i, const char* how, Vec middle) {
+    Limb& l = g_limbs[i];
+    const int part = l.part;
+    const Vector3 mc = game::coords(game::me());
+    const Vec pos = middle, out = wound::unit(pos - Vec{mc.x, mc.y, mc.z}, {0, 0, 1});
+    const int tier = l.part % 3;  // 0 hand/foot, 1 forearm/calf, 2 upper arm/thigh
+    const float sz = std::max(0.75f, std::min(1.30f, l.size));
+    const float scale = (tier == 0 ? 0.50f : tier == 1 ? 0.60f : 0.70f) * sz;
+    const float splash = (tier == 0 ? 1.00f : tier == 1 ? 1.50f : 2.00f) * sz;
+    bleed(l, middle, turnAt(l, l.t), 0.f, splash);
+    wounds::burstDetached(l.copy, pos, out, tier, scale);
+    remove(l.copy, l.obj, l.cut);
+    g_limbs.erase(g_limbs.begin() + long(i));
+}
+#endif
+bool shot(const Ped& p, const float at[3], uint64_t shooter, double now) {
+#if defined(_WIN32) && defined(_MSC_VER)
+    (void)at;
+    for (size_t i = 0; i < g_limbs.size(); ++i) {
+        Limb& l = g_limbs[i];
+        if (!(l.copy == p)) continue;
+        if (l.part == 1) return false;
+        if (l.state < kThere) return false;
+        apart(i, shooter == metaped::pedObject(game::me()) ? "hit" : "hit-npc", Vec{at[0], at[1], at[2]});
+        return true;
+    }
+#else
+    (void)p, (void)shooter, (void)now;
+#endif
+    return false;
+}
 void expect(const Ped* p, uint64_t obj, double now) {
     if (!on()) return;
     g_fastAt = now;
@@ -1142,6 +1177,46 @@ void tick(double now) {
     if (g_on && !g_spares.empty()) dressAhead(now), showSpares(now);
     if (!g_bared.empty()) bones(now);
     if (g_limbs.empty()) return;
+    // The bullet hit list does not expose hits on the invisible stand-in copies, so use
+    // independent signals: native damage flags on the copy, free-aim-at-entity on the
+    // player's crosshair, and a camera-cone test while the player is firing.
+    {
+        const Ped me = game::me();
+        if (game::exists(me)) {
+            static double shotUntil = 0;
+            const bool shooting = PED::IS_PED_SHOOTING(me) != 0;
+            if (shooting) shotUntil = now + 0.30;
+            const bool fired = now <= shotUntil;
+            const int pidx = PLAYER::GET_PLAYER_INDEX();
+            const Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD();
+            const Vector3 fwd = game::rotToDir(CAM::GET_GAMEPLAY_CAM_ROT(2));
+            for (size_t i = g_limbs.size(); i-- > 0;) {
+                Limb& l = g_limbs[i];
+                if (l.part == 1 || l.state < kThere) continue;
+                if (!l.copy.valid() || ENTITY::DOES_ENTITY_EXIST(l.copy) == 0) continue;
+                const Vec mid = l.way.at(l.t) + l.slid;  // visible limb centre, not the hidden copy root
+                const double age = now - l.lostAt;
+                if (age < 0.45) continue;  // same shot that just detached it must not gib it again
+                bool hit = false;
+                const char* how = "damage";
+                if (ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(l.copy, me, TRUE, FALSE) != 0) {
+                    hit = true;
+                    ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(l.copy);
+                } else if (fired && PLAYER::IS_PLAYER_FREE_AIMING_AT_ENTITY(pidx, l.copy) != 0) {
+                    hit = true; how = "aim";
+                } else if (fired) {
+                    const float dx = mid.x - cam.x, dy = mid.y - cam.y, dz = mid.z - cam.z;
+                    const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+                    if (d > 0.3f && d < 60.f) {
+                        const float dot = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / d;
+                        const float tol = 1.f - 0.5f * (0.50f / d) * (0.50f / d);
+                        if (dot >= tol) { hit = true; how = "cone"; }
+                    }
+                }
+                if (hit) { apart(i, how, mid); break; }
+            }
+        }
+    }
     const float dt = std::min(0.1f, std::max(0.f, MISC::GET_FRAME_TIME()));
     for (size_t i = g_limbs.size(); i-- > 0;)
         if (!step(g_limbs[i], now, dt, int(i))) {

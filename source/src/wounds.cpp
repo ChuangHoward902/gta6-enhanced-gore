@@ -557,8 +557,11 @@ constexpr Meat kMeat[] = {
     {gibs::BrainLarge, {-0.006f, -0.095f, 0.014f}, 0.39f, 0.070f}, {gibs::BrainSmall, {-0.038f, -0.015f, 0.043f}, 0.35f, 0.072f},
     {gibs::BrainFolded, {-0.001f, -0.075f, 0.039f}, 0.155f, 0.125f}, {gibs::Muscle, {-0.134f, -0.196f, -0.009f}, 0.12f, 0.180f},
     {gibs::BoneShort, {0.029f, -0.411f, -0.035f}, 0.17f, 0.080f}, {gibs::GutsThin, {0.001f, -0.164f, -0.002f}, 0.041f, 0.48f}, {gibs::GutsThick, {-0.007f, -0.137f, -0.014f}, 0.063f, 0.42f}, {-1, {-0.1685f, -0.1275f, 0.0455f}, 0.1965f, 0.130f}};
-enum Burst { kHit, kOpened, kAgain, kLimb, kHead };
-const char* const kBursts[] = {"f", "ggbmmfffo", "gmf", "mmfffo", "bbbbooffff"};  // what falls: guts (brain where there are none), brain, muscle, flesh (meat), bone
+enum Burst { kHit, kOpened, kAgain, kLimb, kHead, kLimbShotSmall, kLimbShot, kLimbShotBig };
+const char* const kBursts[] = {"f", "ggbmmfffo", "gmf", "mmfffo", "bbbbooffff",
+    "mmmmmffffffffooooo",                     // detached hand/foot: 18 pieces (5 muscle, 8 flesh, 5 bone)
+    "mmmmmmmmffffffffffffffoooooooo",         // detached forearm/calf: 30 pieces (8 muscle, 14 flesh, 8 bone)
+    "mmmmmmmmmmmmfffffffffffffffffffffoooooooooooo"};  // detached upper arm/thigh: 45 pieces (12 muscle, 21 flesh, 12 bone)
 struct Piece {
     Object o;
     int what = 0, tries = 0;
@@ -570,7 +573,7 @@ struct Piece {
     double since = 0, lookAt = 0;  // when it landed first
 };
 std::vector<Piece> g_flesh;
-struct Fall { Vec at, out; Ped from; uint32_t seed; Burst kind; };
+struct Fall { Vec at, out; Ped from; uint32_t seed; Burst kind; float scale = 1.f; };
 std::vector<Fall> g_falls;    // to be made, by the worker
 bool g_falling = false;       // a job is making some
 int g_era = 0;                // everything was cleared: what a job still makes isn't wanted
@@ -591,9 +594,19 @@ std::vector<Struck> g_struck;
 void burst(const Ped& p, Vec at, Vec out, Burst kind) {
     if (!g_spray || g_stays <= 0 || g_falls.size() >= 32) return;
     if (PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || ENTITY::IS_ENTITY_IN_WATER(p)) return;
-    g_falls.push_back({at, out, p, g_seeds += 16, kind});
+    g_falls.push_back({at, out, p, g_seeds += 16, kind, 1.f});
 }
 }  // namespace
+void burstDetached(const Ped& p, Vec at, Vec out, int tier, float scale) {
+    if (!g_spray || g_stays <= 0 || g_falls.size() >= 32) return;
+    if (PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || ENTITY::IS_ENTITY_IN_WATER(p)) return;
+    // A valid entity for the shape-test exclusion: passing an empty entity into the
+    // engine shape test can fault later (0xC0000005 at 0x3C). The player is always valid here.
+    const Ped keep = game::me();
+    if (!keep.valid()) return;
+    const Burst kind = tier <= 0 ? kLimbShotSmall : tier == 1 ? kLimbShot : kLimbShotBig;
+    g_falls.push_back({at, out, keep, g_seeds += 16, kind, scale});
+}
 // The ground under a place, and which way it faces.
 bool ground(Vec at, float* z, Vec* up) {
     alignas(16) float found[4] = {}, normal[4] = {};
@@ -710,6 +723,7 @@ void drop(const Fall& f) {
         Piece p;
         p.what = *c == 'g' && real ? 5 + int(dice.roll() * 2) : *c == 'b' || *c == 'g' ? int(dice.roll() * 3) : *c == 'm' ? 3 : *c == 'o' ? 4 : 7;
         p.size = kMeat[p.what].size * (0.8f + 0.2f * float(int(dice.roll() * 3)));  // three sizes of each: every size keeps a little memory for good
+        if (f.kind >= kLimbShotSmall) p.size *= f.scale;  // limb-shot chunks scale with the limb tier/size
         if (aim(p, f.at, f.out, f.from, level, f.seed + uint32_t(c - kBursts[f.kind]) + 1)) all.push_back(p);
     }
     std::vector<Object> made;
@@ -1677,6 +1691,7 @@ void hits(double now) {
             for (const auto& r : refused) no |= r.obj == h.hit && now < r.until;
             if (no) continue;
             p = pedOf(h.hit);
+            if (p.valid() && limbs::is(p) && limbs::shot(p, h.at, h.shooter, now)) continue;  // detached limb shot apart
             const Who who = p.valid() ? whoIs(p) : kNobody;
             if (who == kNobody) {
                 refused[nextRefused] = {h.hit, now + 5};
